@@ -17,17 +17,33 @@ export type Snapshot = Schemas['Snapshot'];
 export type Health = Schemas['HealthResponse'];
 export type DbHealth = Schemas['DatabaseHealthResponse'];
 export type ImportResponse = Schemas['MoneyWellStoreImportResponse'];
+export type TagRef = Schemas['TagRef'];
+export type Tag = Schemas['Tag'];
+export type TransactionEdit = Schemas['TransactionEdit'];
+export type SplitEdit = Schemas['SplitEdit'];
+export type SaveResult = Schemas['SaveResult'];
+export type UndoResult = Schemas['UndoResult'];
+export type BackupNowResult = Schemas['BackupNowResult'];
+export type BulkCategorize = Schemas['BulkCategorize'];
+export type BulkResult = Schemas['BulkResult'];
+export type CategoryCreate = Schemas['CategoryCreate'];
+export type CategoryUpdate = Schemas['CategoryUpdate'];
 
-/** A failed request: `status` 0 means the service could not be reached. */
+/**
+ * A failed request: `status` 0 means the service could not be reached.
+ * `body` is the parsed error body, e.g. a 409's `transaction_ids`.
+ */
 export class ApiError extends Error {
   readonly status: number;
   readonly detail: string;
+  readonly body: unknown;
 
-  constructor(status: number, detail: string) {
+  constructor(status: number, detail: string, body?: unknown) {
     super(status ? `${status}: ${detail}` : detail);
     this.name = 'ApiError';
     this.status = status;
     this.detail = detail;
+    this.body = body;
   }
 }
 
@@ -51,7 +67,11 @@ export async function unwrap<T>(request: Promise<ApiResult<T>>): Promise<T> {
     throw new ApiError(0, UNREACHABLE);
   }
   if (result.error !== undefined || !result.response.ok) {
-    throw new ApiError(result.response.status, errorDetail(result.error, result.response));
+    throw new ApiError(
+      result.response.status,
+      errorDetail(result.error, result.response),
+      result.error,
+    );
   }
   return result.data as T;
 }
