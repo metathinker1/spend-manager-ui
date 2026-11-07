@@ -32,8 +32,8 @@ unless "Show transfers" is on, and they are always left out of the reports.
 - **Open**: click any cell of a row (the clicked field gets focus), or tab to
   the row's ✎ button and press Enter. Clicking a split opens its transaction
   with that split's field focused. One row is edited at a time.
-- **Fields**: payee, memo and category of a transaction; category, memo and
-  amount of each split. Date, account and the transaction amount come from
+- **Fields**: payee, memo, category and tags of a transaction; category, memo,
+  tags and amount of each split. Date, account and the transaction amount come from
   MoneyWell and can't be changed.
 - **Splits**: _Split transaction_ turns an ordinary row into two lines (the
   current category with the full amount, plus an empty line); _+ Add split_
@@ -42,9 +42,17 @@ unless "Show transfers" is on, and they are always left out of the reports.
   transaction's direction, an existing line keeps its own (lines marked
   _refund_ go the other way, as MoneyWell allows). Save is enabled when the
   splits add up to the transaction amount ("Remaining $0.00").
+- **Tags**: the Tags column shows each line's tags (a split transaction shows
+  its own; its splits show theirs). In edit mode, type to pick an existing tag
+  from the suggestions, or type a new name and press Enter or `,`. A new tag is
+  marked "(new)" with a dashed border and only exists once you Save; Cancel
+  creates nothing. Names are trimmed, up to 50 characters, at most 20 per line;
+  a name that matches an existing tag in another case uses that tag, and
+  duplicates are ignored. Backspace in an empty Tags field removes the last tag.
 - **Keyboard**: Tab / Shift+Tab move between fields, Enter in a text field
   saves, Ctrl/⌘+Enter saves from anywhere in the row, Escape closes an open
-  list first and otherwise cancels.
+  list first and otherwise cancels. In Tags, Enter adds the typed tag instead
+  of saving; Ctrl/⌘+Enter adds it and saves.
 - **Saving**: the list (and the reports) refresh from the service; a row that
   no longer matches the filter disappears. "Saved COSTCO · Undo" stays for 10
   seconds; Undo reverts that save on the service.
@@ -63,6 +71,10 @@ most 200), with the same version check and **Undo** as a row save. If a row
 changed elsewhere, nothing is saved, the list refreshes and Apply can be
 pressed again. The selection clears after Apply or Undo and on page or filter
 changes; it isn't available while a row is being edited.
+
+Tags are kept by Spend Manager only. A later MoneyWell re-import doesn't know
+about tags renamed or deleted here and may bring the original names back (an
+accepted limitation of this release).
 
 **Back up now** in the header asks the service to back up the database
 immediately (it skips the copy when nothing changed since the last backup).
@@ -133,6 +145,7 @@ src/
                    EditableTransactionRows, CategorySelect, AmountInput,
                    UnsavedChangesModal, undoNotification, useUndo.ts
       bulk/        lineSelection.ts (selection rules), useLineSelection.ts, useBulkApply.ts, BulkBar
+      tags/        TagList (read mode), TagEditor (edit mode)
     reports/       spending and matrix pages, period controls, drillDown.ts, reportCsv.ts
     import/        page, snapshot list, confirmation dialog, result
   lib/        money.ts, csv.ts, dates.ts
@@ -156,4 +169,5 @@ the test. No real financial data is in this repository.
 Changing a transaction's date, account or amount; turning a split transaction
 back into an ordinary one; rules, income reports, LAN access or login,
 end-to-end browser tests; selecting lines across pages; bulk memo or tag
-edits. Tags and category management follow in later units of this release.
+edits. Renaming and deleting tags, and category management, follow in a later
+unit of this release.
