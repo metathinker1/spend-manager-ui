@@ -1,6 +1,6 @@
 import { Badge, Checkbox, Group, Table, Text, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { memo, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Category, SplitRow, TransactionRow } from '../../api/client';
+import type { Category, SplitRow, TagRef, TransactionRow } from '../../api/client';
 import { formatDate } from '../../lib/dates';
 import { formatCents } from '../../lib/money';
 import {
@@ -13,6 +13,7 @@ import {
 import { EditableTransactionRows } from './edit/EditableTransactionRows';
 import { type FocusTarget, rowLabel } from './edit/rowDraft';
 import type { RowEdit } from './edit/useRowEdit';
+import { TagList } from './tags/TagList';
 import classes from './TransactionTable.module.css';
 
 interface Props {
@@ -22,6 +23,8 @@ interface Props {
   /** In-cell editing (unit 2); without it the table is read-only. */
   rowEdit?: RowEdit;
   categories?: Category[];
+  /** Existing tags for the tag editor (unit 4). */
+  tags?: readonly TagRef[];
   /** Line checkboxes for bulk categorize (unit 3); none without it. */
   selection?: TableSelection;
 }
@@ -33,6 +36,8 @@ export interface TableSelection {
   /** While a row edit is open (B-UI8). */
   disabled: boolean;
 }
+
+const NO_TAGS: readonly TagRef[] = [];
 
 type StartEdit = (row: TransactionRow, focus: FocusTarget) => void;
 
@@ -107,8 +112,10 @@ const ReadRows = memo(function ReadRows({
           if (!event.defaultPrevented) onEdit(item, focus);
         }
       : undefined;
-  const editSplit = (split: SplitRow, field: 'splitCategory' | 'splitMemo' | 'splitAmount') =>
-    edit({ field, key: `s${split.id}` });
+  const editSplit = (
+    split: SplitRow,
+    field: 'splitCategory' | 'splitMemo' | 'splitTags' | 'splitAmount',
+  ) => edit({ field, key: `s${split.id}` });
   const editable = onEdit ? classes.editable : undefined;
 
   return (
@@ -168,6 +175,9 @@ const ReadRows = memo(function ReadRows({
           )}
         </Table.Td>
         <Table.Td onClick={edit({ field: 'memo' })}>{item.memo}</Table.Td>
+        <Table.Td onClick={edit({ field: 'tags' })} data-testid={`tags-${item.id}`}>
+          <TagList tags={item.tags} />
+        </Table.Td>
         <Table.Td ta="right" className={classes.amount} onClick={edit({ field: 'payee' })}>
           {formatCents(item.amount_cents)}
         </Table.Td>
@@ -200,6 +210,12 @@ const ReadRows = memo(function ReadRows({
             </Table.Td>
             <Table.Td onClick={editSplit(split, 'splitMemo')}>{split.memo}</Table.Td>
             <Table.Td
+              onClick={editSplit(split, 'splitTags')}
+              data-testid={`split-tags-${split.id}`}
+            >
+              <TagList tags={split.tags} />
+            </Table.Td>
+            <Table.Td
               ta="right"
               className={classes.amount}
               onClick={editSplit(split, 'splitAmount')}
@@ -223,6 +239,7 @@ export function TransactionTable({
   autoExpand,
   rowEdit,
   categories = [],
+  tags = NO_TAGS,
   selection,
 }: Props) {
   // Ids the user toggled away from the default (expanded when autoExpand).
@@ -260,7 +277,7 @@ export function TransactionTable({
   }, [returnFocus, items]);
 
   return (
-    <Table.ScrollContainer minWidth={760}>
+    <Table.ScrollContainer minWidth={880}>
       <Table highlightOnHover verticalSpacing={6} data-testid="transaction-table">
         <Table.Thead>
           <Table.Tr>
@@ -285,6 +302,7 @@ export function TransactionTable({
             <Table.Th>Payee</Table.Th>
             <Table.Th>Category</Table.Th>
             <Table.Th>Memo</Table.Th>
+            <Table.Th>Tags</Table.Th>
             <Table.Th ta="right">Amount</Table.Th>
           </Table.Tr>
         </Table.Thead>
@@ -295,10 +313,12 @@ export function TransactionTable({
                 key={item.id}
                 state={state}
                 categories={categories}
+                tags={tags}
                 leadingCell={selection !== undefined}
                 isDirty={rowEdit.isDirty}
                 onChange={rowEdit.change}
                 onSave={() => void rowEdit.save()}
+                onSubmit={() => void rowEdit.submit()}
                 onCancel={rowEdit.cancel}
                 onReload={() => void rowEdit.reload()}
               />

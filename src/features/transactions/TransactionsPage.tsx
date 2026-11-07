@@ -1,7 +1,7 @@
 import { Anchor, Box, Button, Loader, Stack, Text, Title } from '@mantine/core';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useBlocker, useSearchParams } from 'react-router';
-import { useAccounts, useCategories, useTransactions } from '../../api/hooks';
+import { useAccounts, useCategories, useTags, useTransactions } from '../../api/hooks';
 import { QueryErrorPanel } from '../../app/QueryErrorPanel';
 import type { TransactionRow } from '../../api/client';
 import { BulkBar } from './bulk/BulkBar';
@@ -37,6 +37,7 @@ export function TransactionsPage() {
   const transactions = useTransactions(filter);
   const accounts = useAccounts();
   const categories = useCategories();
+  const tags = useTags();
   const page = transactions.data;
   const items = page?.items ?? NO_ITEMS;
 
@@ -136,6 +137,7 @@ export function TransactionsPage() {
                 autoExpand={hasCategoryCondition(filter)}
                 rowEdit={rowEdit}
                 categories={categories.data ?? []}
+                tags={tags.data}
                 selection={tableSelection}
               />
             </Box>

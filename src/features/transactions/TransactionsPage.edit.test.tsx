@@ -141,6 +141,8 @@ describe('Transactions in-cell editing', () => {
     await user.tab();
     expect(screen.getByTestId('row-edit-memo')).toHaveFocus();
     await user.tab();
+    expect(screen.getByTestId('row-edit-tags')).toHaveFocus();
+    await user.tab();
     expect(screen.getByTestId('row-edit-split-transaction')).toHaveFocus();
   });
 

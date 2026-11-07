@@ -11,9 +11,10 @@ import {
   VisuallyHidden,
 } from '@mantine/core';
 import { type KeyboardEvent, useEffect, useMemo, useRef } from 'react';
-import type { Category } from '../../../api/client';
+import type { Category, TagRef } from '../../../api/client';
 import { formatDate } from '../../../lib/dates';
 import { formatCents } from '../../../lib/money';
+import { TagEditor } from '../tags/TagEditor';
 import { AmountInput } from './AmountInput';
 import { CategorySelect } from './CategorySelect';
 import classes from './EditableTransactionRows.module.css';
@@ -35,16 +36,24 @@ type OpenState = Exclude<RowEditState, { status: 'closed' }>;
 interface Props {
   state: OpenState;
   categories: Category[];
+  /** Existing tags for the tag editor (unit 4). */
+  tags?: readonly TagRef[];
   isDirty: boolean;
   /** The table has a checkbox column before ours (unit 3). */
   leadingCell?: boolean;
   onChange: (action: DraftAction) => void;
   onSave: () => void;
+  /**
+   * Enter / Ctrl+Enter: save if there's anything to save. Reads the latest
+   * draft, so a tag added by the same keystroke is included.
+   */
+  onSubmit?: () => void;
   onCancel: () => void;
   onReload: () => void;
 }
 
-const COLUMNS = 7;
+const COLUMNS = 8;
+const NO_TAGS: readonly TagRef[] = [];
 
 /** The empty checkbox cell; bulk selection is off while a row is edited (B-UI8). */
 function Leading({ show }: { show: boolean }) {
@@ -71,10 +80,12 @@ function isTextInput(target: EventTarget): boolean {
 export function EditableTransactionRows({
   state,
   categories,
+  tags = NO_TAGS,
   isDirty,
   leadingCell = false,
   onChange,
   onSave,
+  onSubmit,
   onCancel,
   onReload,
 }: Props) {
@@ -113,11 +124,17 @@ export function EditableTransactionRows({
       event.preventDefault();
       onCancel();
     } else if (event.key === 'Enter') {
-      if (event.ctrlKey || event.metaKey || isTextInput(event.target)) {
-        if (isOpenCombobox(event.target)) return;
+      if (event.ctrlKey || event.metaKey) {
+        // Ctrl/⌘+Enter saves from anywhere, also from Tags and an open list:
+        // the input has already taken the tag or option (unit 4 FD §3).
+        event.preventDefault();
+        if (onSubmit) onSubmit();
+        else if (canSave) onSave();
+      } else if (isTextInput(event.target)) {
         event.preventDefault();
         if (canSave) onSave();
       }
+      // Plain Enter in Tags adds a tag; in a list it picks an option.
     }
   };
 
@@ -180,6 +197,19 @@ export function EditableTransactionRows({
             disabled={locked}
           />
           <Changed show={changed.has('memo')} />
+        </Table.Td>
+        <Table.Td className={changed.has('tags') ? classes.changed : undefined}>
+          <TagEditor
+            label={`Tags for ${label}`}
+            data-testid="row-edit-tags"
+            data-focus-id="tags"
+            value={draft.tagNames}
+            onChange={(value) => onChange({ type: 'setTags', value })}
+            allTags={tags}
+            error={validation.fields.tags}
+            disabled={locked}
+          />
+          <Changed show={changed.has('tags')} />
         </Table.Td>
         <Table.Td ta="right" className={classes.amount}>
           {formatCents(row.amount_cents)}
@@ -246,6 +276,18 @@ export function EditableTransactionRows({
                     })
                   }
                   error={validation.fields[`split:${split.key}:memo`]}
+                  disabled={locked}
+                />
+              </Table.Td>
+              <Table.Td>
+                <TagEditor
+                  label={`Tags of split ${n}`}
+                  data-testid={`row-edit-split-${n}-tags`}
+                  data-focus-id={`splitTags:${split.key}`}
+                  value={split.tagNames}
+                  onChange={(value) => onChange({ type: 'setSplitTags', key: split.key, value })}
+                  allTags={tags}
+                  error={validation.fields[`split:${split.key}:tags`]}
                   disabled={locked}
                 />
               </Table.Td>

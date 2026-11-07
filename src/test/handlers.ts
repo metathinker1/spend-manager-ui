@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import {
   accounts,
+  allTags,
   categories,
   importResponse,
   matrixLast12,
@@ -32,12 +33,7 @@ export const handlers = [
   http.get('*/api/reports/category-by-month', () => HttpResponse.json(matrixLast12)),
   http.get('*/api/moneywell-snapshots', () => HttpResponse.json(snapshots)),
   http.post('*/imports/moneywell-store', () => HttpResponse.json(importResponse, { status: 201 })),
-  http.get('*/api/tags', () =>
-    HttpResponse.json([
-      { id: 1, name: 'Vacation', line_count: 1 },
-      { id: 2, name: 'Gift', line_count: 1 },
-    ]),
-  ),
+  http.get('*/api/tags', () => HttpResponse.json(allTags)),
   http.put('*/api/transactions/:id', async ({ params }) => {
     const row = transactionPage().items.find((item) => item.id === Number(params.id));
     if (!row) return HttpResponse.json({ detail: 'transaction not found' }, { status: 404 });

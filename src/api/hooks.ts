@@ -69,6 +69,15 @@ export function useCategories() {
   });
 }
 
+/** All tags with their line counts (unit 4); refreshed after every edit. */
+export function useTags() {
+  return useQuery({
+    queryKey: queryKeys.tags,
+    queryFn: () => unwrap(api.GET('/api/tags')),
+    staleTime: REFERENCE_STALE_MS,
+  });
+}
+
 export function useTransactions(filter: TransactionFilter) {
   return useQuery({
     queryKey: queryKeys.transactions(serializeFilter(filter).toString()),

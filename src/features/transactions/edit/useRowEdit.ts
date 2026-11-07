@@ -3,11 +3,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   ApiError,
+  type Tag,
   type TransactionPage,
   type TransactionRow,
   UNREACHABLE,
 } from '../../../api/client';
 import { invalidateAfterEdit, useSaveTransaction } from '../../../api/hooks';
+import { queryKeys } from '../../../api/queryKeys';
 import {
   applyDraftAction,
   type DraftAction,
@@ -195,7 +197,12 @@ export function useRowEdit({ onOpen, onUndone }: RowEditOptions = {}) {
     try {
       const result = await saveMutation.mutateAsync({
         id: current.row.id,
-        edit: toTransactionEdit(current.draft, current.row),
+        // G3: whatever tags are cached; the row's own tags cover the rest.
+        edit: toTransactionEdit(
+          current.draft,
+          current.row,
+          queryClient.getQueryData<Tag[]>(queryKeys.tags) ?? [],
+        ),
       });
       await invalidateAfterEdit(queryClient);
       dispatch({ type: 'saved' });
@@ -253,7 +260,19 @@ export function useRowEdit({ onOpen, onUndone }: RowEditOptions = {}) {
     [confirmLeave],
   );
 
-  const change = useCallback((action: DraftAction) => dispatch({ type: 'change', action }), []);
+  // The ref follows each change at once, so a save in the same event (Ctrl+Enter
+  // in Tags adds the typed tag, then saves) sees it.
+  const change = useCallback((action: DraftAction) => {
+    stateRef.current = rowEditReducer(stateRef.current, { type: 'change', action });
+    dispatch({ type: 'change', action });
+  }, []);
+
+  /** Enter / Ctrl+Enter: save when the latest draft has changes; otherwise nothing. */
+  const submit = useCallback(async (): Promise<boolean> => {
+    const current = stateRef.current;
+    if (current.status !== 'editing' || !isDirty(current.draft, current.row)) return false;
+    return save();
+  }, [save]);
   const cancel = useCallback(() => dispatch({ type: 'cancel' }), []);
 
   const leaveActions = useMemo(
@@ -287,6 +306,7 @@ export function useRowEdit({ onOpen, onUndone }: RowEditOptions = {}) {
     change,
     cancel,
     save,
+    submit,
     reload,
     confirmLeave,
     leave,

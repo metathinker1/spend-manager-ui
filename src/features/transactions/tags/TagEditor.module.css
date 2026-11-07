@@ -1,0 +1,15 @@
+/* A tag that will be created on Save (G3, G7). */
+.newPill {
+  border: 1px dashed var(--mantine-color-dimmed);
+  background-color: transparent;
+}
+
+.newMarker {
+  margin-left: 4px;
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.createOption {
+  font-style: italic;
+}

@@ -1,4 +1,5 @@
 import {
+  allTags,
   costcoSplit,
   GROCERIES,
   HOUSEHOLD,
@@ -12,6 +13,7 @@ import {
   AMOUNT_MESSAGE,
   applyDraftAction,
   changedFields,
+  cleanTagNames,
   deleteSplit,
   draftFromRow,
   focusId,
@@ -23,7 +25,9 @@ import {
   type RowDraft,
   splitErrorIndex,
   splitTransaction,
+  TAG_TOO_LONG,
   toTransactionEdit,
+  TOO_MANY_TAGS,
   typeSign,
   validateDraft,
 } from './rowDraft';
@@ -39,7 +43,7 @@ describe('draftFromRow (D1)', () => {
       payee: 'Corner Store',
       memo: '',
       categoryId: null,
-      tagIds: [],
+      tagNames: [],
       isSplit: false,
       splits: [],
     });
@@ -47,7 +51,7 @@ describe('draftFromRow (D1)', () => {
 
   it('turns splits into positive amount text with their own sign', () => {
     const draft = draftFromRow(refundLineSplit);
-    expect(draft.tagIds).toEqual([1]);
+    expect(draft.tagNames).toEqual(['Vacation']);
     expect(draft.splits).toEqual([
       {
         key: 's211',
@@ -56,7 +60,7 @@ describe('draftFromRow (D1)', () => {
         memo: '',
         amountText: '40.00',
         sign: -1,
-        tagIds: [2],
+        tagNames: ['Gift'],
       },
       {
         key: 's212',
@@ -65,7 +69,7 @@ describe('draftFromRow (D1)', () => {
         memo: 'returned lamp',
         amountText: '10.00',
         sign: 1,
-        tagIds: [],
+        tagNames: [],
       },
     ]);
   });
@@ -340,7 +344,7 @@ describe('toTransactionEdit (D10)', () => {
     });
   });
 
-  it('builds the PUT body of a split row with tags passed through', () => {
+  it('builds the PUT body of a split row with its existing tags', () => {
     expect(toTransactionEdit(draftFromRow(refundLineSplit), refundLineSplit)).toEqual({
       expected_version: 4,
       payee: 'Target',
@@ -368,6 +372,120 @@ describe('toTransactionEdit (D10)', () => {
         },
       ],
     });
+  });
+});
+
+describe('tags (unit 4, G1–G7)', () => {
+  const withTags = (draft: RowDraft, tagNames: string[]): RowDraft => ({ ...draft, tagNames });
+  const withSplitTags = (draft: RowDraft, index: number, tagNames: string[]): RowDraft => ({
+    ...draft,
+    splits: draft.splits.map((split, i) => (i === index ? { ...split, tagNames } : split)),
+  });
+
+  it('G1: starts from the names on the transaction and on each split', () => {
+    const draft = draftFromRow(refundLineSplit);
+    expect(draft.tagNames).toEqual(['Vacation']);
+    expect(draft.splits.map((split) => split.tagNames)).toEqual([['Gift'], []]);
+  });
+
+  it('G2: trims, drops empty names and ignores case-insensitive duplicates', () => {
+    expect(cleanTagNames(['  Trip ', '', '   ', 'trip', 'Gift', 'GIFT'])).toEqual(['Trip', 'Gift']);
+    const change = applyDraftAction(draftFromRow(uncategorizedTxn), uncategorizedTxn, {
+      type: 'setTags',
+      value: [' Work', 'work '],
+    });
+    expect(change.draft.tagNames).toEqual(['Work']);
+    const split = applyDraftAction(draftFromRow(refundLineSplit), refundLineSplit, {
+      type: 'setSplitTags',
+      key: 's212',
+      value: ['Gift', 'gift', ' Trip'],
+    });
+    expect(split.draft.splits[1]!.tagNames).toEqual(['Gift', 'Trip']);
+  });
+
+  it('G2: names longer than 50 characters are refused', () => {
+    const draft = withTags(draftFromRow(uncategorizedTxn), ['x'.repeat(51)]);
+    expect(validateDraft(draft, uncategorizedTxn)).toEqual({
+      fields: { tags: TAG_TOO_LONG },
+      messages: [TAG_TOO_LONG],
+    });
+    expect(validateDraft(withTags(draft, ['x'.repeat(50)]), uncategorizedTxn).messages).toEqual([]);
+  });
+
+  it('G4: at most 20 tags per line, on transactions and splits', () => {
+    const many = Array.from({ length: 21 }, (_, i) => `t${i}`);
+    const plain = withTags(draftFromRow(uncategorizedTxn), many);
+    expect(validateDraft(plain, uncategorizedTxn).fields.tags).toBe(TOO_MANY_TAGS);
+    expect(validateDraft(withTags(plain, many.slice(0, 20)), uncategorizedTxn).messages).toEqual(
+      [],
+    );
+
+    const split = withSplitTags(draftFromRow(refundLineSplit), 1, many);
+    expect(validateDraft(split, refundLineSplit)).toEqual({
+      fields: { 'split:s212:tags': TOO_MANY_TAGS },
+      messages: [`Split 2: ${TOO_MANY_TAGS}`],
+    });
+  });
+
+  it('G5: dirty compares sets of lowercase names', () => {
+    const draft = draftFromRow(refundLineSplit);
+    expect(isDirty(withTags(draft, ['VACATION']), refundLineSplit)).toBe(false);
+    expect(isDirty(withTags(draft, ['Vacation', 'Trip']), refundLineSplit)).toBe(true);
+    expect(isDirty(withTags(draft, []), refundLineSplit)).toBe(true);
+
+    const reordered = withTags(draftFromRow(transaction({ id: 1, tags: allTags })), [
+      'Work',
+      'gift',
+      'Vacation',
+    ]);
+    expect(isDirty(reordered, transaction({ id: 1, tags: allTags }))).toBe(false);
+  });
+
+  it('marks changed tags on the transaction and on a split', () => {
+    const draft = withSplitTags(withTags(draftFromRow(refundLineSplit), []), 1, ['Work']);
+    expect(changedFields(draft, refundLineSplit)).toEqual(
+      new Set(['tags', 'split:s212', 'split:s212:tags']),
+    );
+    expect(changedFields(draftFromRow(refundLineSplit), refundLineSplit)).toEqual(new Set());
+  });
+
+  it('G3: existing names become tag_ids (any case), others new_tag_names, per line', () => {
+    const draft = withSplitTags(
+      withTags(draftFromRow(refundLineSplit), ['vacation', 'work', ' Road trip ']),
+      1,
+      ['GIFT', 'Lamp'],
+    );
+    const edit = toTransactionEdit(draft, refundLineSplit, allTags);
+    expect(edit.tag_ids).toEqual([1, 3]);
+    expect(edit.new_tag_names).toEqual(['Road trip']);
+    expect(edit.splits!.map(({ tag_ids, new_tag_names }) => ({ tag_ids, new_tag_names }))).toEqual([
+      { tag_ids: [2], new_tag_names: [] },
+      { tag_ids: [2], new_tag_names: ['Lamp'] },
+    ]);
+  });
+
+  it('G3: without the tag list, only the row’s own tags are known; the rest are sent as new', () => {
+    const draft = withSplitTags(withTags(draftFromRow(refundLineSplit), ['Vacation', 'Work']), 1, [
+      'gift',
+    ]);
+    const edit = toTransactionEdit(draft, refundLineSplit);
+    expect(edit.tag_ids).toEqual([1]);
+    expect(edit.new_tag_names).toEqual(['Work']);
+    expect(edit.splits![1]).toMatchObject({ tag_ids: [2], new_tag_names: [] });
+  });
+
+  it('G6: removing every tag sends empty lists', () => {
+    const draft = withSplitTags(withTags(draftFromRow(refundLineSplit), []), 0, []);
+    const edit = toTransactionEdit(draft, refundLineSplit, allTags);
+    expect(edit).toMatchObject({ tag_ids: [], new_tag_names: [] });
+    expect(edit.splits![0]).toMatchObject({ tag_ids: [], new_tag_names: [] });
+  });
+
+  it('new splits start without tags; focus ids cover the Tags cells', () => {
+    const change = addSplit(draftFromRow(refundLineSplit), refundLineSplit);
+    expect(change.draft.splits.at(-1)!.tagNames).toEqual([]);
+    expect(focusId({ field: 'tags' })).toBe('tags');
+    expect(focusId({ field: 'splitTags', key: 's211' })).toBe('splitTags:s211');
   });
 });
 

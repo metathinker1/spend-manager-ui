@@ -9,6 +9,7 @@ import type {
   Snapshot,
   SpendingByCategoryReport,
   SplitRow,
+  Tag,
   TransactionPage,
   TransactionRow,
 } from '../api/client';
@@ -121,6 +122,13 @@ export const refundTxn = transaction({
   memo: 'refund',
   amount_cents: 1500,
 });
+
+/** The tag list `GET /api/tags` answers by default (synthetic). */
+export const allTags: Tag[] = [
+  { id: 1, name: 'Vacation', line_count: 1 },
+  { id: 2, name: 'Gift', line_count: 1 },
+  { id: 3, name: 'Work', line_count: 0 },
+];
 
 /** A split purchase with a refund line (opposite sign), as MoneyWell allows. */
 export const refundLineSplit = transaction({

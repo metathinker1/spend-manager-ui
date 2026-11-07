@@ -1,11 +1,18 @@
 // Pure editing rules for one transaction row (unit 2 Functional Design §2,
-// rules D1–D11). No React, no DOM: everything here is unit-tested directly.
-import type { TransactionEdit, TransactionRow } from '../../../api/client';
+// rules D1–D11; tags: unit 4 rules G1–G7). No React, no DOM: everything here
+// is unit-tested directly.
+import type { TagRef, TransactionEdit, TransactionRow } from '../../../api/client';
 import { formatDate } from '../../../lib/dates';
 import { formatCents, formatCentsPlain, parseAmountToCents } from '../../../lib/money';
 
 export const PAYEE_MAX = 200;
 export const MEMO_MAX = 500;
+/** G2: a tag name is 1–50 characters after trimming. */
+export const TAG_NAME_MAX = 50;
+/** G4: at most 20 tags on one line (transaction or split). */
+export const TAG_MAX_PER_LINE = 20;
+export const TOO_MANY_TAGS = `At most ${TAG_MAX_PER_LINE} tags per line`;
+export const TAG_TOO_LONG = `Tag names are at most ${TAG_NAME_MAX} characters`;
 
 export type Sign = 1 | -1;
 
@@ -20,8 +27,8 @@ export interface SplitDraft {
   amountText: string;
   /** The saved split's sign, or the transaction type's sign for a new split (D3). */
   sign: Sign;
-  /** Passed through unchanged until tags can be edited (unit 4). */
-  tagIds: number[];
+  /** The split's tag names (G1); resolved to ids when saving (G3). */
+  tagNames: string[];
 }
 
 export interface RowDraft {
@@ -29,14 +36,15 @@ export interface RowDraft {
   memo: string;
   /** Only used when the transaction isn't split. */
   categoryId: number | null;
-  tagIds: number[];
+  /** The transaction's own tag names, also on a split transaction (G1). */
+  tagNames: string[];
   isSplit: boolean;
   splits: SplitDraft[];
 }
 
 export type FocusTarget =
-  | { field: 'payee' | 'memo' | 'category' }
-  | { field: 'splitCategory' | 'splitMemo' | 'splitAmount'; key: string };
+  | { field: 'payee' | 'memo' | 'category' | 'tags' }
+  | { field: 'splitCategory' | 'splitMemo' | 'splitTags' | 'splitAmount'; key: string };
 
 /** The DOM `data-focus-id` of a focus target. */
 export function focusId(target: FocusTarget): string {
@@ -53,13 +61,29 @@ export function typeSign(type: TransactionRow['type']): Sign {
   return type === 'deposit' ? 1 : -1;
 }
 
-/** D1: the draft for an unedited row. */
+/** G2: trimmed names, empty ones dropped, case-insensitive duplicates ignored (first wins). */
+export function cleanTagNames(names: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of names) {
+    const name = raw.trim();
+    const lower = name.toLowerCase();
+    if (!name || seen.has(lower)) continue;
+    seen.add(lower);
+    result.push(name);
+  }
+  return result;
+}
+
+const tagNamesOf = (tags: TagRef[] | undefined) => (tags ?? []).map((tag) => tag.name);
+
+/** D1, G1: the draft for an unedited row. */
 export function draftFromRow(row: TransactionRow): RowDraft {
   return {
     payee: row.payee ?? '',
     memo: row.memo ?? '',
     categoryId: row.is_split ? null : row.category_id,
-    tagIds: (row.tags ?? []).map((tag) => tag.id),
+    tagNames: tagNamesOf(row.tags),
     isSplit: row.is_split,
     splits: row.splits.map((split) => ({
       key: `s${split.id}`,
@@ -68,7 +92,7 @@ export function draftFromRow(row: TransactionRow): RowDraft {
       memo: split.memo ?? '',
       amountText: formatCentsPlain(split.amount_cents),
       sign: split.amount_cents < 0 ? -1 : 1,
-      tagIds: (split.tags ?? []).map((tag) => tag.id),
+      tagNames: tagNamesOf(split.tags),
     })),
   };
 }
@@ -103,10 +127,20 @@ export function remainingText(remaining: number, row: TransactionRow): string {
 export const AMOUNT_MESSAGE = 'Enter an amount greater than 0 with up to 2 decimals';
 
 export interface DraftValidation {
-  /** Messages for fields: `payee`, `memo`, `split:<key>:memo`, `split:<key>:amount`, `splits`. */
+  /**
+   * Messages for fields: `payee`, `memo`, `tags`, `split:<key>:memo`,
+   * `split:<key>:tags`, `split:<key>:amount`, `splits`.
+   */
   fields: Record<string, string>;
   /** Every message in display order; split messages start with "Split n:". */
   messages: string[];
+}
+
+/** G2, G4: what's wrong with one line's tags, if anything. */
+export function tagProblem(names: readonly string[]): string | undefined {
+  if (names.length > TAG_MAX_PER_LINE) return TOO_MANY_TAGS;
+  if (names.some((name) => name.trim().length > TAG_NAME_MAX)) return TAG_TOO_LONG;
+  return undefined;
 }
 
 /** D5: the draft's problems (the service checks the same rules again). */
@@ -124,6 +158,8 @@ export function validateDraft(draft: RowDraft, row: TransactionRow): DraftValida
   if (draft.memo.trim().length > MEMO_MAX) {
     add('memo', `Memo is too long (at most ${MEMO_MAX} characters)`);
   }
+  const tags = tagProblem(draft.tagNames);
+  if (tags) add('tags', tags);
   if (draft.isSplit) {
     let amountsValid = true;
     draft.splits.forEach((split, index) => {
@@ -132,6 +168,8 @@ export function validateDraft(draft: RowDraft, row: TransactionRow): DraftValida
         const message = `Memo is too long (at most ${MEMO_MAX} characters)`;
         add(`split:${split.key}:memo`, message, `Split ${n}: ${message}`);
       }
+      const splitTags = tagProblem(split.tagNames);
+      if (splitTags) add(`split:${split.key}:tags`, splitTags, `Split ${n}: ${splitTags}`);
       if (parseAmountToCents(split.amountText) === null) {
         amountsValid = false;
         add(`split:${split.key}:amount`, AMOUNT_MESSAGE, `Split ${n}: ${AMOUNT_MESSAGE}`);
@@ -147,13 +185,17 @@ export function validateDraft(draft: RowDraft, row: TransactionRow): DraftValida
   return { fields, messages };
 }
 
-/** The comparable meaning of a draft: trimmed text, amounts in cents. */
+/** G5: tags compare as sets of lowercase names. */
+const tagSet = (names: readonly string[]) =>
+  [...new Set(names.map((name) => name.trim().toLowerCase()))].sort();
+
+/** The comparable meaning of a draft: trimmed text, amounts in cents, tag sets. */
 function normalize(draft: RowDraft) {
   return {
     payee: draft.payee.trim(),
     memo: draft.memo.trim(),
     categoryId: draft.isSplit ? null : draft.categoryId,
-    tagIds: draft.tagIds,
+    tags: tagSet(draft.tagNames),
     isSplit: draft.isSplit,
     splits: draft.splits.map((split) => ({
       id: split.id,
@@ -161,7 +203,7 @@ function normalize(draft: RowDraft) {
       memo: split.memo.trim(),
       amount: parseAmountToCents(split.amountText) ?? split.amountText.trim(),
       sign: split.sign,
-      tagIds: split.tagIds,
+      tags: tagSet(split.tagNames),
     })),
   };
 }
@@ -171,7 +213,10 @@ export function isDirty(draft: RowDraft, row: TransactionRow): boolean {
   return JSON.stringify(normalize(draft)) !== JSON.stringify(normalize(draftFromRow(row)));
 }
 
-/** Fields that differ from the row: `payee`, `memo`, `category`, `split:<key>`. */
+/**
+ * Fields that differ from the row: `payee`, `memo`, `category`, `tags`,
+ * `split:<key>` (anything on that split) and `split:<key>:tags`.
+ */
 export function changedFields(draft: RowDraft, row: TransactionRow): Set<string> {
   const now = normalize(draft);
   const before = normalize(draftFromRow(row));
@@ -181,10 +226,15 @@ export function changedFields(draft: RowDraft, row: TransactionRow): Set<string>
   if (now.categoryId !== before.categoryId || now.isSplit !== before.isSplit) {
     changed.add('category');
   }
+  if (JSON.stringify(now.tags) !== JSON.stringify(before.tags)) changed.add('tags');
   draft.splits.forEach((split, index) => {
     const original = before.splits.find((s) => s.id !== null && s.id === split.id);
-    if (!original || JSON.stringify(original) !== JSON.stringify(now.splits[index])) {
+    const current = now.splits[index];
+    if (!original || JSON.stringify(original) !== JSON.stringify(current)) {
       changed.add(`split:${split.key}`);
+    }
+    if (JSON.stringify(original?.tags ?? []) !== JSON.stringify(current?.tags ?? [])) {
+      changed.add(`split:${split.key}:tags`);
     }
   });
   return changed;
@@ -206,7 +256,7 @@ function newSplit(key: string, row: TransactionRow, overrides: Partial<SplitDraf
     memo: '',
     amountText: '',
     sign: typeSign(row.type),
-    tagIds: [],
+    tagNames: [],
     ...overrides,
   } satisfies SplitDraft;
 }
@@ -260,6 +310,8 @@ export type DraftAction =
   | { type: 'setCategory'; value: number | null }
   | { type: 'setSplitCategory'; key: string; value: number | null }
   | { type: 'setSplitMemo' | 'setSplitAmount'; key: string; value: string }
+  | { type: 'setTags'; value: string[] }
+  | { type: 'setSplitTags'; key: string; value: string[] }
   | { type: 'splitTransaction' | 'addSplit' }
   | { type: 'deleteSplit'; key: string };
 
@@ -288,6 +340,10 @@ export function applyDraftAction(
       return updateSplit(action.key, { memo: action.value });
     case 'setSplitAmount':
       return updateSplit(action.key, { amountText: action.value });
+    case 'setTags':
+      return { draft: { ...draft, tagNames: cleanTagNames(action.value) } };
+    case 'setSplitTags':
+      return updateSplit(action.key, { tagNames: cleanTagNames(action.value) });
     case 'splitTransaction':
       return splitTransaction(draft, row);
     case 'addSplit':
@@ -299,15 +355,56 @@ export function applyDraftAction(
 
 const orNull = (text: string) => text.trim() || null;
 
-/** D10: the request body for `PUT /api/transactions/{id}` (call with a valid draft). */
-export function toTransactionEdit(draft: RowDraft, row: TransactionRow): TransactionEdit {
+/**
+ * G3: lowercase name → existing tag. The row's own tags are always known, so
+ * when the tag list hasn't loaded every other name is sent as new and the
+ * service reuses an existing tag of that name (unit 1 R12).
+ */
+function knownTags(row: TransactionRow, allTags: readonly TagRef[]): Map<string, TagRef> {
+  const known = new Map<string, TagRef>();
+  const remember = (tag: TagRef) => known.set(tag.name.toLowerCase(), tag);
+  allTags.forEach(remember);
+  for (const tag of row.tags ?? []) if (!known.has(tag.name.toLowerCase())) remember(tag);
+  for (const split of row.splits) {
+    for (const tag of split.tags ?? []) if (!known.has(tag.name.toLowerCase())) remember(tag);
+  }
+  return known;
+}
+
+/** G3, G6: one line's names as existing `tag_ids` and `new_tag_names` (either may be empty). */
+export function resolveTags(
+  names: readonly string[],
+  known: ReadonlyMap<string, TagRef>,
+): { tag_ids: number[]; new_tag_names: string[] } {
+  const tagIds: number[] = [];
+  const newNames: string[] = [];
+  for (const name of cleanTagNames(names)) {
+    const existing = known.get(name.toLowerCase());
+    if (existing) {
+      if (!tagIds.includes(existing.id)) tagIds.push(existing.id);
+    } else {
+      newNames.push(name);
+    }
+  }
+  return { tag_ids: tagIds, new_tag_names: newNames };
+}
+
+/**
+ * D10: the request body for `PUT /api/transactions/{id}` (call with a valid
+ * draft). `allTags` is the cached tag list, or empty while it loads (G3).
+ */
+export function toTransactionEdit(
+  draft: RowDraft,
+  row: TransactionRow,
+  allTags: readonly TagRef[] = [],
+): TransactionEdit {
+  const known = knownTags(row, allTags);
   return {
     expected_version: row.version,
     payee: orNull(draft.payee),
     memo: orNull(draft.memo),
     category_id: draft.isSplit ? null : draft.categoryId,
-    tag_ids: draft.tagIds,
-    new_tag_names: [],
+    ...resolveTags(draft.tagNames, known),
     is_split: draft.isSplit,
     splits: draft.isSplit
       ? draft.splits.map((split) => ({
@@ -315,8 +412,7 @@ export function toTransactionEdit(draft: RowDraft, row: TransactionRow): Transac
           category_id: split.categoryId,
           memo: orNull(split.memo),
           amount_cents: split.sign * (parseAmountToCents(split.amountText) ?? 0),
-          tag_ids: split.tagIds,
-          new_tag_names: [],
+          ...resolveTags(split.tagNames, known),
         }))
       : [],
   };
