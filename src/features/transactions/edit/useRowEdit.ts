@@ -7,7 +7,7 @@ import {
   type TransactionRow,
   UNREACHABLE,
 } from '../../../api/client';
-import { invalidateAfterEdit, useSaveTransaction, useUndoChangeSet } from '../../../api/hooks';
+import { invalidateAfterEdit, useSaveTransaction } from '../../../api/hooks';
 import {
   applyDraftAction,
   type DraftAction,
@@ -19,7 +19,8 @@ import {
   toTransactionEdit,
   validateDraft,
 } from './rowDraft';
-import { showSaved, showUndoResult } from './undoNotification';
+import { showSaved } from './undoNotification';
+import { useUndo } from './useUndo';
 
 export const CONFLICT_MESSAGE =
   'This transaction was changed elsewhere. Reload to see the latest values. ' +
@@ -140,11 +141,22 @@ export interface LeaveRequest {
   stay?: () => void;
 }
 
+export interface RowEditOptions {
+  /** Called when a row edit opens (bulk selection is cleared then). */
+  onOpen?: () => void;
+  /** Called after an undo from the notification succeeded. */
+  onUndone?: () => void;
+}
+
 /** One row edit at a time plus the unsaved-changes guard (FD §3.1, §3.4, §3.5). */
-export function useRowEdit() {
+export function useRowEdit({ onOpen, onUndone }: RowEditOptions = {}) {
   const queryClient = useQueryClient();
   const saveMutation = useSaveTransaction();
-  const undoMutation = useUndoChangeSet();
+  const undo = useUndo(onUndone);
+  const onOpenRef = useRef(onOpen);
+  useEffect(() => {
+    onOpenRef.current = onOpen;
+  }, [onOpen]);
   const [state, dispatch] = useReducer(rowEditReducer, CLOSED);
   const [leave, setLeave] = useState<LeaveRequest | null>(null);
   const stateRef = useRef(state);
@@ -165,20 +177,6 @@ export function useRowEdit() {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
-
-  const undo = useCallback(
-    async (changeSetId: number) => {
-      try {
-        await undoMutation.mutateAsync(changeSetId);
-        await invalidateAfterEdit(queryClient);
-        showUndoResult({ ok: true });
-      } catch (error) {
-        const detail = error instanceof ApiError ? error.detail : String(error);
-        showUndoResult({ ok: false, detail });
-      }
-    },
-    [queryClient, undoMutation],
-  );
 
   /** Save the open edit; resolves `true` when it saved (or there was nothing to save). */
   const save = useCallback(async (): Promise<boolean> => {
@@ -204,7 +202,7 @@ export function useRowEdit() {
       if (result.change_set_id !== null) {
         const changeSetId = result.change_set_id;
         showSaved({
-          label: result.transaction.payee?.trim() || 'transaction',
+          text: `Saved ${result.transaction.payee?.trim() || 'transaction'}`,
           onUndo: () => void undo(changeSetId),
         });
       }
@@ -247,7 +245,10 @@ export function useRowEdit() {
     (row: TransactionRow, focus: FocusTarget) => {
       const current = stateRef.current;
       if (current.status !== 'closed' && current.row.id === row.id) return;
-      confirmLeave(() => dispatch({ type: 'open', row, focus }));
+      confirmLeave(() => {
+        dispatch({ type: 'open', row, focus });
+        onOpenRef.current?.();
+      });
     },
     [confirmLeave],
   );

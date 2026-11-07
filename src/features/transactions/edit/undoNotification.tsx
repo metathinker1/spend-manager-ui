@@ -6,7 +6,8 @@ import { notifications } from '@mantine/notifications';
 export const UNDO_NOTIFICATION_ID = 'undo-last-save';
 const UNDO_RESULT_ID = 'undo-result';
 
-export function showSaved({ label, onUndo }: { label: string; onUndo: () => void }) {
+/** `text` is e.g. "Saved COSTCO" or "Categorized 3 lines". */
+export function showSaved({ text, onUndo }: { text: string; onUndo: () => void }) {
   notifications.hide(UNDO_NOTIFICATION_ID);
   notifications.show({
     id: UNDO_NOTIFICATION_ID,
@@ -14,7 +15,7 @@ export function showSaved({ label, onUndo }: { label: string; onUndo: () => void
     'data-testid': 'saved-notification',
     message: (
       <Group justify="space-between" wrap="nowrap" gap="sm">
-        <Text size="sm">Saved {label}</Text>
+        <Text size="sm">{text}</Text>
         <Button
           size="compact-sm"
           variant="light"
