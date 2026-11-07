@@ -15,6 +15,7 @@ describe('App shell', () => {
     expect(await screen.findByRole('heading', { name: 'Transactions' })).toBeInTheDocument();
     expect(currentLocation()).toBe('/transactions');
     expect(screen.getByTestId('env-badge')).toHaveTextContent('development');
+    expect(screen.getByRole('button', { name: 'Back up now' })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Main' });
     expect(
       within(nav)
