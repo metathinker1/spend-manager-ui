@@ -1,10 +1,11 @@
-// Synthetic API responses shaped like spend-manager-service v0.3.0.
+// Synthetic API responses shaped like spend-manager-service v0.4.0.
 // No real financial data.
 import type {
   Account,
   Category,
   CategoryByMonthReport,
   ImportResponse,
+  SaveResult,
   Snapshot,
   SpendingByCategoryReport,
   SplitRow,
@@ -25,11 +26,11 @@ export const accounts: Account[] = [
 ];
 
 export const categories: Category[] = [
-  { id: GROCERIES, name: 'Groceries', type: 'expense', is_hidden: false },
-  { id: HOUSEHOLD, name: 'Household', type: 'expense', is_hidden: false },
-  { id: DINING, name: 'Dining', type: 'expense', is_hidden: true },
-  { id: TRANSFER, name: 'Transfer', type: 'expense', is_hidden: false },
-  { id: SALARY, name: 'Salary', type: 'income', is_hidden: false },
+  { id: GROCERIES, name: 'Groceries', type: 'expense', is_hidden: false, line_count: 3 },
+  { id: HOUSEHOLD, name: 'Household', type: 'expense', is_hidden: false, line_count: 1 },
+  { id: DINING, name: 'Dining', type: 'expense', is_hidden: true, line_count: 2 },
+  { id: TRANSFER, name: 'Transfer', type: 'expense', is_hidden: false, line_count: 1 },
+  { id: SALARY, name: 'Salary', type: 'income', is_hidden: false, line_count: 0 },
 ];
 
 export function split(overrides: Partial<SplitRow> & { id: number }): SplitRow {
@@ -40,6 +41,7 @@ export function split(overrides: Partial<SplitRow> & { id: number }): SplitRow {
     amount_cents: -1000,
     is_transfer: false,
     matches: true,
+    tags: [],
     ...overrides,
   };
 }
@@ -58,6 +60,9 @@ export function transaction(overrides: Partial<TransactionRow> & { id: number })
     is_split: false,
     is_transfer: false,
     matches: true,
+    version: 1,
+    updated_at: null,
+    tags: [],
     splits: [],
     ...overrides,
   };
@@ -116,6 +121,37 @@ export const refundTxn = transaction({
   memo: 'refund',
   amount_cents: 1500,
 });
+
+/** A split purchase with a refund line (opposite sign), as MoneyWell allows. */
+export const refundLineSplit = transaction({
+  id: 109,
+  date: '2026-03-20',
+  payee: 'Target',
+  amount_cents: -3000,
+  category_id: null,
+  category_name: null,
+  is_split: true,
+  version: 4,
+  tags: [{ id: 1, name: 'Vacation' }],
+  splits: [
+    split({ id: 211, amount_cents: -4000, tags: [{ id: 2, name: 'Gift' }] }),
+    split({
+      id: 212,
+      category_id: HOUSEHOLD,
+      category_name: 'Household',
+      memo: 'returned lamp',
+      amount_cents: 1000,
+    }),
+  ],
+});
+
+/** The service's answer to a save: the row with the next version. */
+export function saveResult(row: TransactionRow, changeSetId: number | null = 501): SaveResult {
+  return {
+    change_set_id: changeSetId,
+    transaction: { ...row, version: row.version + 1, updated_at: '2026-11-07T12:00:00Z' },
+  };
+}
 
 export function transactionPage(overrides: Partial<TransactionPage> = {}): TransactionPage {
   return {

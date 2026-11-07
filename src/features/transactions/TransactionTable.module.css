@@ -30,3 +30,8 @@
 .dimmed {
   opacity: 0.45;
 }
+
+/* Cells open the row's edit on click (unit 2 FD §3.1). */
+.editable > td:not(:first-child) {
+  cursor: text;
+}

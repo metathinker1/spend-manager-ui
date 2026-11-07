@@ -1,0 +1,48 @@
+.editing > td {
+  background-color: var(--mantine-color-default-hover);
+}
+
+.editing > td:first-child {
+  box-shadow: inset 3px 0 0 var(--mantine-primary-color-filled);
+}
+
+.splitRow > td {
+  background-color: var(--mantine-color-default-hover);
+}
+
+.splitRow > td:first-child {
+  box-shadow: inset 3px 0 0 var(--mantine-primary-color-filled);
+}
+
+.errorRow > td {
+  background-color: var(--mantine-color-red-light);
+}
+
+.actions > td {
+  background-color: var(--mantine-color-default-hover);
+  box-shadow: inset 3px 0 0 var(--mantine-primary-color-filled);
+  border-bottom: 2px solid var(--mantine-primary-color-filled);
+}
+
+/* A changed field: an accent bar, plus "(changed)" for screen readers. */
+.changed {
+  box-shadow: inset 3px 0 0 var(--mantine-color-orange-filled);
+}
+
+.amountInput {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.amount {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.remaining {
+  font-variant-numeric: tabular-nums;
+}

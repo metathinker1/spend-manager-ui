@@ -24,7 +24,9 @@ describe('drill-down', () => {
   it('counts every expense category except Transfer as spending', () => {
     expect(spendingCategoryIds(categories)).toEqual([GROCERIES, HOUSEHOLD, DINING]);
     expect(
-      spendingCategoryIds([{ id: 1, name: ' TRANSFER ', type: 'expense', is_hidden: false }]),
+      spendingCategoryIds([
+        { id: 1, name: ' TRANSFER ', type: 'expense', is_hidden: false, line_count: 0 },
+      ]),
     ).toEqual([]);
   });
 
