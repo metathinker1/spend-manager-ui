@@ -43,6 +43,10 @@ export const handlers = [
     if (!row) return HttpResponse.json({ detail: 'transaction not found' }, { status: 404 });
     return HttpResponse.json(saveResult(row));
   }),
+  http.post('*/api/lines/categorize', async ({ request }) => {
+    const body = (await request.json()) as { lines: unknown[] };
+    return HttpResponse.json({ change_set_id: 601, updated_lines: body.lines.length });
+  }),
   http.post('*/api/change-sets/:id/undo', () =>
     HttpResponse.json({ change_set_id: 502, transaction_ids: [106] }),
   ),

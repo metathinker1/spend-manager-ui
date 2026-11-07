@@ -1,8 +1,15 @@
-import { Badge, Group, Table, Text, UnstyledButton, VisuallyHidden } from '@mantine/core';
-import { memo, type MouseEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { Badge, Checkbox, Group, Table, Text, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { memo, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Category, SplitRow, TransactionRow } from '../../api/client';
 import { formatDate } from '../../lib/dates';
 import { formatCents } from '../../lib/money';
+import {
+  headerState,
+  type LineKey,
+  lineKeys,
+  splitKey,
+  transactionKey,
+} from './bulk/lineSelection';
 import { EditableTransactionRows } from './edit/EditableTransactionRows';
 import { type FocusTarget, rowLabel } from './edit/rowDraft';
 import type { RowEdit } from './edit/useRowEdit';
@@ -15,6 +22,16 @@ interface Props {
   /** In-cell editing (unit 2); without it the table is read-only. */
   rowEdit?: RowEdit;
   categories?: Category[];
+  /** Line checkboxes for bulk categorize (unit 3); none without it. */
+  selection?: TableSelection;
+}
+
+export interface TableSelection {
+  selected: ReadonlySet<LineKey>;
+  toggle: (key: LineKey) => void;
+  setMany: (keys: LineKey[], on: boolean) => void;
+  /** While a row edit is open (B-UI8). */
+  disabled: boolean;
 }
 
 type StartEdit = (row: TransactionRow, focus: FocusTarget) => void;
@@ -49,13 +66,41 @@ interface ReadRowsProps {
   expanded: boolean;
   onToggle: (id: number) => void;
   onEdit?: StartEdit;
+  selection?: TableSelection;
+}
+
+function LineCheckbox({
+  selection,
+  lineKey,
+  label,
+}: {
+  selection: TableSelection;
+  lineKey: LineKey;
+  label: string;
+}) {
+  return (
+    <Checkbox
+      size="xs"
+      aria-label={label}
+      data-testid={`select-${lineKey}`}
+      checked={selection.selected.has(lineKey)}
+      disabled={selection.disabled}
+      onChange={() => selection.toggle(lineKey)}
+    />
+  );
 }
 
 /**
  * A transaction in read mode with its visible splits. Memoized: typing in the
  * row under edit doesn't re-render the other rows (NFR Design).
  */
-const ReadRows = memo(function ReadRows({ item, expanded, onToggle, onEdit }: ReadRowsProps) {
+const ReadRows = memo(function ReadRows({
+  item,
+  expanded,
+  onToggle,
+  onEdit,
+  selection,
+}: ReadRowsProps) {
   const edit = (focus: FocusTarget) =>
     onEdit
       ? (event: MouseEvent) => {
@@ -69,6 +114,17 @@ const ReadRows = memo(function ReadRows({ item, expanded, onToggle, onEdit }: Re
   return (
     <>
       <Table.Tr data-testid={`transaction-row-${item.id}`} className={editable}>
+        {selection && (
+          <Table.Td>
+            {!item.is_split && (
+              <LineCheckbox
+                selection={selection}
+                lineKey={transactionKey(item.id)}
+                label={`Select ${rowLabel(item)}`}
+              />
+            )}
+          </Table.Td>
+        )}
         <Table.Td>
           <Group gap={2} wrap="nowrap">
             {onEdit && (
@@ -117,7 +173,7 @@ const ReadRows = memo(function ReadRows({ item, expanded, onToggle, onEdit }: Re
         </Table.Td>
       </Table.Tr>
       {expanded &&
-        item.splits.map((split) => (
+        item.splits.map((split, index) => (
           <Table.Tr
             key={`split-${split.id}`}
             data-testid={`split-row-${split.id}`}
@@ -126,6 +182,15 @@ const ReadRows = memo(function ReadRows({ item, expanded, onToggle, onEdit }: Re
               .join(' ')
               .trim()}
           >
+            {selection && (
+              <Table.Td>
+                <LineCheckbox
+                  selection={selection}
+                  lineKey={splitKey(item.id, split.id)}
+                  label={`Select split ${index + 1} of ${rowLabel(item)}`}
+                />
+              </Table.Td>
+            )}
             <Table.Td />
             <Table.Td colSpan={3} onClick={editSplit(split, 'splitCategory')}>
               {!split.matches && <VisuallyHidden>Not in filter: </VisuallyHidden>}
@@ -153,7 +218,13 @@ const ReadRows = memo(function ReadRows({ item, expanded, onToggle, onEdit }: Re
  * row in place (unit 2 FD §3.1). Mount with a `key` per filter so manual
  * toggles reset.
  */
-export function TransactionTable({ items, autoExpand, rowEdit, categories = [] }: Props) {
+export function TransactionTable({
+  items,
+  autoExpand,
+  rowEdit,
+  categories = [],
+  selection,
+}: Props) {
   // Ids the user toggled away from the default (expanded when autoExpand).
   const [toggled, setToggled] = useState<ReadonlySet<number>>(new Set());
   const toggle = useCallback(
@@ -167,6 +238,12 @@ export function TransactionTable({ items, autoExpand, rowEdit, categories = [] }
   );
 
   const state = rowEdit?.state;
+  const isExpanded = useCallback(
+    (item: TransactionRow) => item.is_split && autoExpand !== toggled.has(item.id),
+    [autoExpand, toggled],
+  );
+  const visibleLines = useMemo(() => lineKeys(items, isExpanded), [items, isExpanded]);
+  const header = selection ? headerState(selection.selected, visibleLines) : 'none';
 
   // After save or cancel, focus returns to the row's ✎ button, or to the
   // first row's when the row left the list (NFR-3).
@@ -187,6 +264,19 @@ export function TransactionTable({ items, autoExpand, rowEdit, categories = [] }
       <Table highlightOnHover verticalSpacing={6} data-testid="transaction-table">
         <Table.Thead>
           <Table.Tr>
+            {selection && (
+              <Table.Th w={36}>
+                <Checkbox
+                  size="xs"
+                  aria-label="Select all lines on this page"
+                  data-testid="select-all"
+                  checked={header === 'all'}
+                  indeterminate={header === 'some'}
+                  disabled={selection.disabled || visibleLines.length === 0}
+                  onChange={() => selection.setMany(visibleLines, header !== 'all')}
+                />
+              </Table.Th>
+            )}
             <Table.Th w={rowEdit ? 60 : 36}>
               <VisuallyHidden>{rowEdit ? 'Edit and splits' : 'Splits'}</VisuallyHidden>
             </Table.Th>
@@ -205,6 +295,7 @@ export function TransactionTable({ items, autoExpand, rowEdit, categories = [] }
                 key={item.id}
                 state={state}
                 categories={categories}
+                leadingCell={selection !== undefined}
                 isDirty={rowEdit.isDirty}
                 onChange={rowEdit.change}
                 onSave={() => void rowEdit.save()}
@@ -215,9 +306,10 @@ export function TransactionTable({ items, autoExpand, rowEdit, categories = [] }
               <ReadRows
                 key={item.id}
                 item={item}
-                expanded={item.is_split && autoExpand !== toggled.has(item.id)}
+                expanded={isExpanded(item)}
                 onToggle={toggle}
                 onEdit={rowEdit?.start}
+                selection={selection}
               />
             ),
           )}

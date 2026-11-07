@@ -36,6 +36,8 @@ interface Props {
   state: OpenState;
   categories: Category[];
   isDirty: boolean;
+  /** The table has a checkbox column before ours (unit 3). */
+  leadingCell?: boolean;
   onChange: (action: DraftAction) => void;
   onSave: () => void;
   onCancel: () => void;
@@ -43,6 +45,11 @@ interface Props {
 }
 
 const COLUMNS = 7;
+
+/** The empty checkbox cell; bulk selection is off while a row is edited (B-UI8). */
+function Leading({ show }: { show: boolean }) {
+  return show ? <Table.Td /> : null;
+}
 
 function Changed({ show }: { show: boolean }) {
   return show ? <VisuallyHidden>(changed)</VisuallyHidden> : null;
@@ -65,6 +72,7 @@ export function EditableTransactionRows({
   state,
   categories,
   isDirty,
+  leadingCell = false,
   onChange,
   onSave,
   onCancel,
@@ -125,6 +133,7 @@ export function EditableTransactionRows({
         data-editing="true"
         onKeyDown={onKeyDown}
       >
+        <Leading show={leadingCell} />
         <Table.Td>
           <VisuallyHidden>Editing {label}</VisuallyHidden>
         </Table.Td>
@@ -193,6 +202,7 @@ export function EditableTransactionRows({
               data-error={highlightedSplit === index || undefined}
               onKeyDown={onKeyDown}
             >
+              <Leading show={leadingCell} />
               <Table.Td className={isChanged ? classes.changed : undefined}>
                 <Changed show={isChanged} />
               </Table.Td>
@@ -269,6 +279,7 @@ export function EditableTransactionRows({
         })}
 
       <Table.Tr className={classes.actions} data-testid="row-edit-actions" onKeyDown={onKeyDown}>
+        <Leading show={leadingCell} />
         <Table.Td colSpan={COLUMNS}>
           <Group justify="space-between" wrap="wrap" gap="xs">
             <Group gap="xs" wrap="wrap">

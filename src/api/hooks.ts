@@ -11,7 +11,15 @@ import {
   serializeFilter,
   type TransactionFilter,
 } from '../features/transactions/filterUrl';
-import { api, ApiError, type DbHealth, type TransactionEdit, unwrap, UNREACHABLE } from './client';
+import {
+  api,
+  ApiError,
+  type BulkCategorize,
+  type DbHealth,
+  type TransactionEdit,
+  unwrap,
+  UNREACHABLE,
+} from './client';
 import { type MatrixQuery, queryKeys } from './queryKeys';
 
 const REFERENCE_STALE_MS = 5 * 60_000;
@@ -132,6 +140,13 @@ export function useSaveTransaction() {
           body: edit,
         }),
       ),
+  });
+}
+
+/** Set one category on many lines in one change set (FR-B2). */
+export function useBulkCategorize() {
+  return useMutation({
+    mutationFn: (body: BulkCategorize) => unwrap(api.POST('/api/lines/categorize', { body })),
   });
 }
 

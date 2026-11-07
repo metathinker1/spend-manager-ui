@@ -4,18 +4,28 @@ import type { Category } from '../../../api/client';
 import { categoryOptions, UNCATEGORIZED_VALUE } from '../categoryOptions';
 
 interface Props {
-  value: number | null;
+  /** `null` = Uncategorized; `undefined` = nothing chosen yet (shows `placeholder`). */
+  value: number | null | undefined;
   onChange: (value: number | null) => void;
   categories: Category[];
   /** Accessible name, e.g. "Category for COSTCO, Feb 14, 2026". */
   label: string;
   disabled?: boolean;
+  placeholder?: string;
   'data-testid'?: string;
   'data-focus-id'?: string;
 }
 
 /** Grouped, searchable category picker; "Uncategorized" is `null`. */
-export function CategorySelect({ value, onChange, categories, label, disabled, ...rest }: Props) {
+export function CategorySelect({
+  value,
+  onChange,
+  categories,
+  label,
+  disabled,
+  placeholder,
+  ...rest
+}: Props) {
   const data = useMemo(() => categoryOptions(categories), [categories]);
   return (
     <Select
@@ -23,7 +33,8 @@ export function CategorySelect({ value, onChange, categories, label, disabled, .
       aria-label={label}
       size="xs"
       data={data}
-      value={value === null ? UNCATEGORIZED_VALUE : String(value)}
+      value={value === undefined ? null : value === null ? UNCATEGORIZED_VALUE : String(value)}
+      placeholder={placeholder}
       onChange={(next) => onChange(!next || next === UNCATEGORIZED_VALUE ? null : Number(next))}
       searchable
       allowDeselect={false}
