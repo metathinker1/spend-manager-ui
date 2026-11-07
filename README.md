@@ -1,13 +1,15 @@
 # spend-manager-ui
 
 Browser UI for Spend Manager. It shows the transaction list and expense
-reports, and starts imports from MoneyWell. All data comes from
-[spend-manager-service](../spend-manager-service) (v0.3.0 or newer), which is
-the only process that opens the Spend Manager database. This first release is
-**read-only** apart from starting an import.
+reports, lets you edit transactions and splits in place, and starts imports
+from MoneyWell. All data comes from
+[spend-manager-service](../spend-manager-service) (**v0.4.0 or newer, database
+schema v3**), which is the only process that opens the Spend Manager database.
+Edits are made only here: MoneyWell is used for imports only.
 
 Built with AI-DLC. The requirements and design are in Google Drive under
-`AI-DLC → spend-manager-ui → 2026-10-31-spend-manager-ui`.
+`AI-DLC → spend-manager-ui` (`2026-10-31-spend-manager-ui` for the first
+release, `2026-11-03-transactions-inline-edit` for editing).
 
 ## Screens
 
@@ -25,10 +27,42 @@ show spending as a positive number, and the list shows signed amounts.
 **Transfers:** lines in the category named `Transfer` are hidden in the list
 unless "Show transfers" is on, and they are always left out of the reports.
 
+## Editing transactions
+
+- **Open**: click any cell of a row (the clicked field gets focus), or tab to
+  the row's ✎ button and press Enter. Clicking a split opens its transaction
+  with that split's field focused. One row is edited at a time.
+- **Fields**: payee, memo and category of a transaction; category, memo and
+  amount of each split. Date, account and the transaction amount come from
+  MoneyWell and can't be changed.
+- **Splits**: _Split transaction_ turns an ordinary row into two lines (the
+  current category with the full amount, plus an empty line); _+ Add split_
+  adds a line holding whatever is still unassigned; 🗑 removes a line (the last
+  one stays). Amounts are typed without a sign: a new line takes the
+  transaction's direction, an existing line keeps its own (lines marked
+  _refund_ go the other way, as MoneyWell allows). Save is enabled when the
+  splits add up to the transaction amount ("Remaining $0.00").
+- **Keyboard**: Tab / Shift+Tab move between fields, Enter in a text field
+  saves, Ctrl/⌘+Enter saves from anywhere in the row, Escape closes an open
+  list first and otherwise cancels.
+- **Saving**: the list (and the reports) refresh from the service; a row that
+  no longer matches the filter disappears. "Saved COSTCO · Undo" stays for 10
+  seconds; Undo reverts that save on the service.
+- **Unsaved changes**: switching rows, changing filters or pages, leaving the
+  screen or closing the tab asks first (Save / Discard / Keep editing).
+- **Conflicts**: each row carries a version. If it was changed elsewhere (e.g.
+  another tab) since the edit started, Save is refused with "This transaction
+  was changed elsewhere"; _Reload_ restarts the edit from the latest values.
+
+**Back up now** in the header asks the service to back up the database
+immediately (it skips the copy when nothing changed since the last backup).
+
 ## Requirements
 
 - Node.js ≥ 22.12 and npm
-- spend-manager-service running on `http://127.0.0.1:8000`
+- spend-manager-service v0.4.0+ running on `http://127.0.0.1:8000`, with its
+  database migrated to schema v3 (`uv run spend-manager-db migrate`, add
+  `--env production` for production; see the service README)
 
 ## Setup
 
@@ -82,9 +116,12 @@ npm run generate:api -- --from-service ../spend-manager-service   # from the ser
 ```text
 src/
   api/        schema.d.ts (generated), client.ts, hooks.ts, queryKeys.ts, queryClient.ts
-  app/        AppShell, HealthGate, NotFound, error panel and boundary, Providers
+  app/        AppShell, HealthGate, NotFound, error panel and boundary, Providers, BackupNowButton
   features/
     transactions/  page, filters, period control, table, summary, pager, filterUrl.ts, period.ts
+      edit/        rowDraft.ts (editing rules), useRowEdit.ts (state machine and save),
+                   EditableTransactionRows, CategorySelect, AmountInput,
+                   UnsavedChangesModal, undoNotification
     reports/       spending and matrix pages, period controls, drillDown.ts, reportCsv.ts
     import/        page, snapshot list, confirmation dialog, result
   lib/        money.ts, csv.ts, dates.ts
@@ -92,8 +129,9 @@ src/
 ```
 
 Stack: Vite, React, TypeScript (strict), Mantine (components and charts),
-TanStack Query, React Router, openapi-fetch. Money is handled as integer cents
-throughout; floating point is used only to display it.
+TanStack Query, React Router (data router, for the unsaved-changes guard),
+openapi-fetch. Money is handled as integer cents throughout: typed amounts are
+parsed from text to cents, and floating point is used only to display them.
 
 ## Testing
 
@@ -104,5 +142,7 @@ the test. No real financial data is in this repository.
 
 ## Out of scope (this release)
 
-Editing transactions, bulk categorization, rules, tags, income reports, LAN
-access or login, end-to-end browser tests.
+Changing a transaction's date, account or amount; turning a split transaction
+back into an ordinary one; rules, income reports, LAN access or login,
+end-to-end browser tests. Bulk categorization, tags and category management
+follow in later units of this release.
