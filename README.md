@@ -54,6 +54,16 @@ unless "Show transfers" is on, and they are always left out of the reports.
   another tab) since the edit started, Save is refused with "This transaction
   was changed elsewhere"; _Reload_ restarts the edit from the latest values.
 
+**Bulk categorize**: tick the checkboxes of ordinary rows and of visible
+split lines (expand a split transaction to pick its lines; split parents have
+no checkbox), or use the header checkbox for every visible line on the page.
+The bar above the list shows how many lines are selected; pick a category (or
+Uncategorized) and press **Apply**. All lines change together in one save (at
+most 200), with the same version check and **Undo** as a row save. If a row
+changed elsewhere, nothing is saved, the list refreshes and Apply can be
+pressed again. The selection clears after Apply or Undo and on page or filter
+changes; it isn't available while a row is being edited.
+
 **Back up now** in the header asks the service to back up the database
 immediately (it skips the copy when nothing changed since the last backup).
 
@@ -121,7 +131,8 @@ src/
     transactions/  page, filters, period control, table, summary, pager, filterUrl.ts, period.ts
       edit/        rowDraft.ts (editing rules), useRowEdit.ts (state machine and save),
                    EditableTransactionRows, CategorySelect, AmountInput,
-                   UnsavedChangesModal, undoNotification
+                   UnsavedChangesModal, undoNotification, useUndo.ts
+      bulk/        lineSelection.ts (selection rules), useLineSelection.ts, useBulkApply.ts, BulkBar
     reports/       spending and matrix pages, period controls, drillDown.ts, reportCsv.ts
     import/        page, snapshot list, confirmation dialog, result
   lib/        money.ts, csv.ts, dates.ts
@@ -144,5 +155,5 @@ the test. No real financial data is in this repository.
 
 Changing a transaction's date, account or amount; turning a split transaction
 back into an ordinary one; rules, income reports, LAN access or login,
-end-to-end browser tests. Bulk categorization, tags and category management
-follow in later units of this release.
+end-to-end browser tests; selecting lines across pages; bulk memo or tag
+edits. Tags and category management follow in later units of this release.
