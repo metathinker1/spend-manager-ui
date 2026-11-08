@@ -28,6 +28,7 @@ export type BulkCategorize = Schemas['BulkCategorize'];
 export type BulkResult = Schemas['BulkResult'];
 export type CategoryCreate = Schemas['CategoryCreate'];
 export type CategoryUpdate = Schemas['CategoryUpdate'];
+export type TagUpdate = Schemas['TagUpdate'];
 
 /**
  * A failed request: `status` 0 means the service could not be reached.

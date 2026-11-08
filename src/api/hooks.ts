@@ -15,7 +15,10 @@ import {
   api,
   ApiError,
   type BulkCategorize,
+  type CategoryCreate,
+  type CategoryUpdate,
   type DbHealth,
+  type TagUpdate,
   type TransactionEdit,
   unwrap,
   UNREACHABLE,
@@ -178,4 +181,54 @@ export function useBackupNow() {
     mutationFn: () => unwrap(api.POST('/api/backups')),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.dbHealth }),
   });
+}
+
+/**
+ * A catalog change (unit 5): a category or tag mutation that refreshes
+ * everything an edit can change once it succeeded (FR-C6). Not undoable (P8).
+ */
+function useCatalogMutation<Input, Output>(mutationFn: (input: Input) => Promise<Output>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () => invalidateAfterEdit(queryClient),
+  });
+}
+
+export function useCreateCategory() {
+  return useCatalogMutation((body: CategoryCreate) =>
+    unwrap(api.POST('/api/categories', { body })),
+  );
+}
+
+/** Rename and/or hide or show a category. */
+export function useUpdateCategory() {
+  return useCatalogMutation(({ id, update }: { id: number; update: CategoryUpdate }) =>
+    unwrap(
+      api.PATCH('/api/categories/{category_id}', {
+        params: { path: { category_id: id } },
+        body: update,
+      }),
+    ),
+  );
+}
+
+/** The service refuses (400) while any line uses the category (C4). */
+export function useDeleteCategory() {
+  return useCatalogMutation((id: number) =>
+    unwrap(api.DELETE('/api/categories/{category_id}', { params: { path: { category_id: id } } })),
+  );
+}
+
+export function useUpdateTag() {
+  return useCatalogMutation(({ id, update }: { id: number; update: TagUpdate }) =>
+    unwrap(api.PATCH('/api/tags/{tag_id}', { params: { path: { tag_id: id } }, body: update })),
+  );
+}
+
+/** Removes the tag from every line that has it (T3). */
+export function useDeleteTag() {
+  return useCatalogMutation((id: number) =>
+    unwrap(api.DELETE('/api/tags/{tag_id}', { params: { path: { tag_id: id } } })),
+  );
 }
