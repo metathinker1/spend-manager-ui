@@ -3,8 +3,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
-import type { TransactionEdit, TransactionPage, TransactionRow } from '../../api/client';
+import type { Category, TransactionEdit, TransactionPage, TransactionRow } from '../../api/client';
 import {
+  categories,
   costcoSplit,
   GROCERIES,
   HOUSEHOLD,
@@ -17,6 +18,7 @@ import {
 } from '../../test/fixtures';
 import { currentLocation, renderWithProviders } from '../../test/render';
 import { server } from '../../test/server';
+import { NEW_CATEGORY_LABEL } from './edit/CategorySelect';
 import { TransactionsPage } from './TransactionsPage';
 
 interface Service {
@@ -625,3 +627,110 @@ describe('Transactions in-cell editing', () => {
 async function cell104Async(text: string) {
   return within(await screen.findByTestId('transaction-row-104')).findByText(text);
 }
+
+describe('+ New category… from the row edit (unit 5 FD §3.3)', () => {
+  /** The category list grows when the dialog creates one. */
+  function catalog() {
+    const list: Category[] = [...categories];
+    const posts: unknown[] = [];
+    server.use(
+      http.get('*/api/categories', () => HttpResponse.json(list)),
+      http.post('*/api/categories', async ({ request }) => {
+        const body = (await request.json()) as Pick<Category, 'name' | 'type'>;
+        posts.push(body);
+        const created = { ...body, id: 900, is_hidden: false, line_count: 0 };
+        list.push(created);
+        return HttpResponse.json(created, { status: 201 });
+      }),
+    );
+    return posts;
+  }
+
+  async function chooseNewCategory(
+    user: ReturnType<typeof renderWithProviders>['user'],
+    select: HTMLElement,
+    typed: string,
+  ) {
+    await user.click(select);
+    if (typed) {
+      await user.clear(select);
+      await user.type(select, typed);
+    }
+    await user.click(await screen.findByRole('option', { name: NEW_CATEGORY_LABEL }));
+    return screen.findByRole('dialog');
+  }
+
+  it('creates an Expense category named as typed, selects it, and saves its id', async () => {
+    const service = fakeService();
+    const posts = catalog();
+    const { user } = await renderPage();
+    await user.click(cell(104, 'Uncategorized'));
+
+    const dialog = await chooseNewCategory(user, screen.getByTestId('row-edit-category'), 'Pets');
+    expect(within(dialog).getByTestId('category-name')).toHaveValue('Pets');
+    expect(within(dialog).getByRole('radio', { name: 'Expense' })).toBeChecked();
+    await user.click(within(dialog).getByTestId('category-save'));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(posts).toEqual([{ name: 'Pets', type: 'expense' }]);
+    expect(await screen.findByText("Category 'Pets' created")).toBeInTheDocument();
+    expect(row(104)).toHaveAttribute('data-editing', 'true');
+    await waitFor(() => expect(screen.getByTestId('row-edit-category')).toHaveValue('Pets'));
+
+    await user.click(screen.getByTestId('row-edit-save'));
+    await waitFor(() => expect(service.saves).toHaveLength(1));
+    expect(service.saves[0]!.body.category_id).toBe(900);
+  });
+
+  it('preselects Income for a deposit; Cancel leaves the draft unchanged', async () => {
+    fakeService();
+    const posts = catalog();
+    const { user } = await renderPage();
+    await user.click(cell(108, 'Groceries'));
+
+    const dialog = await chooseNewCategory(user, screen.getByTestId('row-edit-category'), '');
+    expect(within(dialog).getByTestId('category-name')).toHaveValue('');
+    expect(within(dialog).getByRole('radio', { name: 'Income' })).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(row(108)).toHaveAttribute('data-editing', 'true');
+    expect(screen.getByTestId('row-edit-category')).toHaveValue('Groceries');
+    expect(screen.getByTestId('row-edit-save')).toBeDisabled();
+    expect(posts).toEqual([]);
+  });
+
+  it('sets the created category on the split it came from', async () => {
+    const service = fakeService();
+    catalog();
+    const { user } = await renderPage();
+    await user.click(screen.getByRole('button', { name: 'Edit COSTCO, Feb 14, 2026' }));
+
+    const dialog = await chooseNewCategory(
+      user,
+      screen.getByTestId('row-edit-split-2-category'),
+      'Cleaning',
+    );
+    await user.type(within(dialog).getByTestId('category-name'), '{Enter}');
+    await waitFor(() =>
+      expect(screen.getByTestId('row-edit-split-2-category')).toHaveValue('Cleaning'),
+    );
+    expect(screen.getByTestId('row-edit-split-1-category')).toHaveValue('Groceries');
+
+    await user.click(screen.getByTestId('row-edit-save'));
+    await waitFor(() => expect(service.saves).toHaveLength(1));
+    expect(service.saves[0]!.body.splits!.map((split) => split.category_id)).toEqual([
+      GROCERIES,
+      900,
+    ]);
+  });
+
+  it('is not offered in the bulk bar', async () => {
+    fakeService();
+    const { user } = await renderPage();
+    await user.click(screen.getByTestId('select-t:104'));
+    await user.click(screen.getByTestId('bulk-category'));
+    expect(await screen.findByRole('option', { name: 'Household' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: NEW_CATEGORY_LABEL })).not.toBeInTheDocument();
+  });
+});

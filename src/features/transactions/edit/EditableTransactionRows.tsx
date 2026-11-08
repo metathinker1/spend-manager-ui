@@ -10,10 +10,13 @@ import {
   TextInput,
   VisuallyHidden,
 } from '@mantine/core';
-import { type KeyboardEvent, useEffect, useMemo, useRef } from 'react';
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import type { Category, TagRef } from '../../../api/client';
 import { formatDate } from '../../../lib/dates';
 import { formatCents } from '../../../lib/money';
+import { notifyCatalog } from '../../catalog/catalogNotifications';
+import { typeForTransaction } from '../../catalog/catalogRules';
+import { CategoryDialog, type CategoryDialogMode } from '../../catalog/CategoryDialog';
 import { TagEditor } from '../tags/TagEditor';
 import { AmountInput } from './AmountInput';
 import { CategorySelect } from './CategorySelect';
@@ -32,6 +35,14 @@ import {
 import type { RowEditState } from './useRowEdit';
 
 type OpenState = Exclude<RowEditState, { status: 'closed' }>;
+
+/** "+ New category…": which field gets the created category (unit 5 FD §3.3). */
+interface Creating {
+  mode: CategoryDialogMode;
+  /** `undefined` for the transaction's own category. */
+  splitKey?: string;
+  seq: number;
+}
 
 interface Props {
   state: OpenState;
@@ -94,6 +105,13 @@ export function EditableTransactionRows({
   const busy = state.status === 'saving';
   const locked = state.status !== 'editing';
   const label = rowLabel(row);
+  const [creating, setCreating] = useState<Creating | null>(null);
+  const startCreate = (splitKey?: string) => (typed: string) =>
+    setCreating((current) => ({
+      mode: { kind: 'create', initialName: typed, initialType: typeForTransaction(row.type) },
+      splitKey,
+      seq: (current?.seq ?? 0) + 1,
+    }));
 
   const validation = useMemo(() => validateDraft(draft, row), [draft, row]);
   const changed = useMemo(() => changedFields(draft, row), [draft, row]);
@@ -179,6 +197,7 @@ export function EditableTransactionRows({
               data-focus-id="category"
               value={draft.categoryId}
               onChange={(value) => onChange({ type: 'setCategory', value })}
+              onCreate={startCreate()}
               categories={categories}
               disabled={locked}
             />
@@ -257,6 +276,7 @@ export function EditableTransactionRows({
                   onChange={(value) =>
                     onChange({ type: 'setSplitCategory', key: split.key, value })
                   }
+                  onCreate={startCreate(split.key)}
                   categories={categories}
                   disabled={locked}
                 />
@@ -396,6 +416,24 @@ export function EditableTransactionRows({
           </Group>
         </Table.Td>
       </Table.Tr>
+
+      {/* Outside the rows: its Enter and Escape mustn't save or cancel the row. */}
+      <CategoryDialog
+        key={creating?.seq ?? 0}
+        mode={creating?.mode ?? null}
+        categories={categories}
+        onClose={() => setCreating(null)}
+        onSaved={(category) => {
+          const target = creating;
+          setCreating(null);
+          notifyCatalog(`Category '${category.name}' created`);
+          if (target?.splitKey !== undefined) {
+            onChange({ type: 'setSplitCategory', key: target.splitKey, value: category.id });
+          } else {
+            onChange({ type: 'setCategory', value: category.id });
+          }
+        }}
+      />
     </>
   );
 }
