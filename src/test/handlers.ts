@@ -34,6 +34,27 @@ export const handlers = [
   http.get('*/api/moneywell-snapshots', () => HttpResponse.json(snapshots)),
   http.post('*/imports/moneywell-store', () => HttpResponse.json(importResponse, { status: 201 })),
   http.get('*/api/tags', () => HttpResponse.json(allTags)),
+  http.post('*/api/categories', async ({ request }) => {
+    const body = (await request.json()) as { name: string; type: 'income' | 'expense' };
+    return HttpResponse.json(
+      { id: 900, name: body.name, type: body.type, is_hidden: false, line_count: 0 },
+      { status: 201 },
+    );
+  }),
+  http.patch('*/api/categories/:id', async ({ params, request }) => {
+    const current = categories.find((c) => c.id === Number(params.id));
+    if (!current) return HttpResponse.json({ detail: 'category not found' }, { status: 404 });
+    const body = (await request.json()) as { name?: string; is_hidden?: boolean };
+    return HttpResponse.json({ ...current, ...body });
+  }),
+  http.delete('*/api/categories/:id', () => new HttpResponse(null, { status: 204 })),
+  http.patch('*/api/tags/:id', async ({ params, request }) => {
+    const current = allTags.find((t) => t.id === Number(params.id));
+    if (!current) return HttpResponse.json({ detail: 'tag not found' }, { status: 404 });
+    const body = (await request.json()) as { name: string };
+    return HttpResponse.json({ ...current, ...body });
+  }),
+  http.delete('*/api/tags/:id', () => new HttpResponse(null, { status: 204 })),
   http.put('*/api/transactions/:id', async ({ params }) => {
     const row = transactionPage().items.find((item) => item.id === Number(params.id));
     if (!row) return HttpResponse.json({ detail: 'transaction not found' }, { status: 404 });

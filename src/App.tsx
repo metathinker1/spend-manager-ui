@@ -9,6 +9,7 @@ import { TransactionsPage } from './features/transactions/TransactionsPage';
 // The report pages carry the chart code; load it only when needed.
 const SpendingReportPage = lazy(() => import('./features/reports/SpendingReportPage'));
 const MatrixReportPage = lazy(() => import('./features/reports/MatrixReportPage'));
+const CatalogPage = lazy(() => import('./features/catalog/CatalogPage'));
 
 export function App() {
   return (
@@ -36,6 +37,14 @@ export function App() {
           element={
             <HealthGate>
               <MatrixReportPage />
+            </HealthGate>
+          }
+        />
+        <Route
+          path="categories"
+          element={
+            <HealthGate>
+              <CatalogPage />
             </HealthGate>
           }
         />

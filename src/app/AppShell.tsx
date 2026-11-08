@@ -10,6 +10,7 @@ const NAV = [
   { to: '/transactions', label: 'Transactions' },
   { to: '/reports/spending', label: 'Spending' },
   { to: '/reports/matrix', label: 'By month' },
+  { to: '/categories', label: 'Categories & Tags' },
   { to: '/import', label: 'Import' },
 ];
 

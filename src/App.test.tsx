@@ -21,14 +21,14 @@ describe('App shell', () => {
       within(nav)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Transactions', 'Spending', 'By month', 'Import']);
+    ).toEqual(['Transactions', 'Spending', 'By month', 'Categories & Tags', 'Import']);
     expect(within(nav).getByRole('link', { name: 'Transactions' })).toHaveAttribute(
       'aria-current',
       'page',
     );
   });
 
-  it('loads the report screens', async () => {
+  it('loads the report and catalog screens', async () => {
     const { user } = renderWithProviders(<App />, { route: '/transactions' });
 
     await user.click(await screen.findByRole('link', { name: 'Spending' }));
@@ -37,6 +37,8 @@ describe('App shell', () => {
     ).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'By month' }));
     expect(await screen.findByRole('heading', { name: 'Category by month' })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Categories & Tags' }));
+    expect(await screen.findByRole('heading', { name: 'Categories & Tags' })).toBeInTheDocument();
   });
 
   it('shows Page not found for unknown routes', async () => {
