@@ -18,6 +18,7 @@ release, `2026-11-03-transactions-inline-edit` for editing).
 | `/transactions`     | Transaction list: one row per transaction, expandable splits, filters (period, accounts, categories incl. Uncategorized, show transfers, search), matching-line summary, paging, CSV export. Filters live in the URL, so any view can be bookmarked. |
 | `/reports/spending` | Spending by category for a month or a year: table, bar chart, CSV.                                                                                                                                                                                   |
 | `/reports/matrix`   | Category by month for a calendar year or the last 12 months: table, stacked chart, CSV.                                                                                                                                                              |
+| `/categories`       | Categories & Tags: create, rename, hide/unhide and delete categories; rename and delete tags. `?tab=tags` opens the Tags tab.                                                                                                                        |
 | `/import`           | Pick a MoneyWell snapshot, confirm (the dialog names the environment), see counts, warnings and backup status.                                                                                                                                       |
 
 Every report value links to the transaction list filtered to exactly the lines
@@ -27,6 +28,21 @@ show spending as a positive number, and the list shows signed amounts.
 **Transfers:** lines in the category named `Transfer` are hidden in the list
 unless "Show transfers" is on, and they are always left out of the reports.
 
+## Categories & Tags
+
+- **Categories** are listed Expense then Income with the number of lines using
+  each; the number links to those lines (all dates). Hidden categories appear
+  with "Show hidden"; they stay assignable everywhere and show "(hidden)" in
+  pickers. The type (Expense / Income) is chosen when a category is created.
+- **Delete** is only possible for a category no line uses; otherwise move its
+  lines first (bulk categorize helps). Renaming a category to or from
+  `Transfer` changes what the list hides by default and what the reports leave
+  out; the dialog warns about it.
+- **Tags** can be renamed or deleted (deleting removes the tag from every line).
+  A MoneyWell re-import may bring renamed or deleted tags back.
+- Category and tag changes refresh the list and the reports; they can't be
+  undone.
+
 ## Editing transactions
 
 - **Open**: click any cell of a row (the clicked field gets focus), or tab to
@@ -35,6 +51,9 @@ unless "Show transfers" is on, and they are always left out of the reports.
 - **Fields**: payee, memo, category and tags of a transaction; category, memo,
   tags and amount of each split. Date, account and the transaction amount come from
   MoneyWell and can't be changed.
+- **New category**: the last option of a row's category picker, _+ New
+  category…_, creates one without leaving the edit (Income for a deposit,
+  Expense otherwise; the typed text becomes the name) and selects it.
 - **Splits**: _Split transaction_ turns an ordinary row into two lines (the
   current category with the full amount, plus an empty line); _+ Add split_
   adds a line holding whatever is still unassigned; 🗑 removes a line (the last
@@ -146,6 +165,7 @@ src/
                    UnsavedChangesModal, undoNotification, useUndo.ts
       bulk/        lineSelection.ts (selection rules), useLineSelection.ts, useBulkApply.ts, BulkBar
       tags/        TagList (read mode), TagEditor (edit mode)
+    catalog/       Categories & Tags page, tables, dialogs, catalogRules.ts
     reports/       spending and matrix pages, period controls, drillDown.ts, reportCsv.ts
     import/        page, snapshot list, confirmation dialog, result
   lib/        money.ts, csv.ts, dates.ts
@@ -169,5 +189,4 @@ the test. No real financial data is in this repository.
 Changing a transaction's date, account or amount; turning a split transaction
 back into an ordinary one; rules, income reports, LAN access or login,
 end-to-end browser tests; selecting lines across pages; bulk memo or tag
-edits. Renaming and deleting tags, and category management, follow in a later
-unit of this release.
+edits; merging categories or tags; undo for category and tag changes.
