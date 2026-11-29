@@ -116,7 +116,8 @@ export interface paths {
          */
         get: operations["get_categories_api_categories_get"];
         put?: never;
-        post?: never;
+        /** Create Category */
+        post: operations["create_category_api_categories_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -228,6 +229,172 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transactions/{transaction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Transaction
+         * @description Save a transaction row: fields, tags and its complete split list, atomically.
+         */
+        put: operations["save_transaction_api_transactions__transaction_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lines/categorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bulk Categorize
+         * @description Set one category on many lines (non-split transactions and splits) in one change.
+         */
+        post: operations["bulk_categorize_api_lines_categorize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/change-sets/{change_set_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Change Set
+         * @description Undo a row save or bulk categorize, if nothing changed since.
+         */
+        post: operations["undo_change_set_api_change_sets__change_set_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transactions/{transaction_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Transaction History
+         * @description Edit history of a transaction and its splits, newest first (at most 500 entries).
+         */
+        get: operations["transaction_history_api_transactions__transaction_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/categories/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Category
+         * @description Delete a category that no line uses.
+         */
+        delete: operations["delete_category_api_categories__category_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Category
+         * @description Rename and/or hide or unhide a category.
+         */
+        patch: operations["update_category_api_categories__category_id__patch"];
+        trace?: never;
+    };
+    "/api/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tags
+         * @description All tags with the number of lines using each, by name.
+         */
+        get: operations["get_tags_api_tags_get"];
+        put?: never;
+        /** Create Tag */
+        post: operations["create_tag_api_tags_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tags/{tag_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Tag
+         * @description Delete a tag and remove it from every line.
+         */
+        delete: operations["delete_tag_api_tags__tag_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Tag */
+        patch: operations["update_tag_api_tags__tag_id__patch"];
+        trace?: never;
+    };
+    "/api/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Backup Now
+         * @description Create a backup of the database now (skipped if nothing changed since the last one).
+         */
+        post: operations["backup_now_api_backups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -243,6 +410,18 @@ export interface components {
             /** Is Hidden */
             is_hidden: boolean;
         };
+        /** BackupNowResult */
+        BackupNowResult: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "created" | "skipped_unchanged" | "failed" | "disabled";
+            /** File */
+            file?: string | null;
+            /** Detail */
+            detail?: string | null;
+        };
         /** BackupStatus */
         BackupStatus: {
             /**
@@ -252,6 +431,32 @@ export interface components {
             status: string;
             /** File */
             file?: string | null;
+        };
+        /** BulkCategorize */
+        BulkCategorize: {
+            /**
+             * Category Id
+             * @description null = Uncategorized.
+             */
+            category_id: number | null;
+            /** Lines */
+            lines: components["schemas"]["BulkLine"][];
+        };
+        /** BulkLine */
+        BulkLine: {
+            /** Transaction Id */
+            transaction_id: number;
+            /** Split Id */
+            split_id?: number | null;
+            /** Expected Version */
+            expected_version: number;
+        };
+        /** BulkResult */
+        BulkResult: {
+            /** Change Set Id */
+            change_set_id: number | null;
+            /** Updated Lines */
+            updated_lines: number;
         };
         /** Category */
         Category: {
@@ -266,6 +471,11 @@ export interface components {
             type: "income" | "expense";
             /** Is Hidden */
             is_hidden: boolean;
+            /**
+             * Line Count
+             * @description Lines (non-split transactions and splits) using it.
+             */
+            line_count: number;
         };
         /** CategoryByMonthReport */
         CategoryByMonthReport: {
@@ -278,6 +488,23 @@ export interface components {
             column_totals_cents: number[];
             /** Grand Total Cents */
             grand_total_cents: number;
+        };
+        /** CategoryCreate */
+        CategoryCreate: {
+            /** Name */
+            name: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "income" | "expense";
+        };
+        /** CategoryUpdate */
+        CategoryUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Is Hidden */
+            is_hidden?: boolean | null;
         };
         /** DatabaseHealthResponse */
         DatabaseHealthResponse: {
@@ -322,6 +549,36 @@ export interface components {
             status: "ok";
             /** Env */
             env: string;
+        };
+        /** HistoryEntry */
+        HistoryEntry: {
+            /** Change Set Id */
+            change_set_id: number;
+            /** At */
+            at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "row_edit" | "bulk_categorize" | "undo" | "category" | "tag";
+            /**
+             * Entity
+             * @enum {string}
+             */
+            entity: "transaction" | "split" | "transaction_tag" | "split_tag" | "category" | "tag";
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "update" | "insert" | "delete";
+            /** Field */
+            field: string | null;
+            /** Old Value */
+            old_value?: unknown;
+            /** New Value */
+            new_value?: unknown;
         };
         /** ImportResponse */
         ImportResponse: {
@@ -393,6 +650,15 @@ export interface components {
              */
             months: string[];
         };
+        /** SaveResult */
+        SaveResult: {
+            /**
+             * Change Set Id
+             * @description null when nothing changed.
+             */
+            change_set_id: number | null;
+            transaction: components["schemas"]["TransactionRow"];
+        };
         /** Snapshot */
         Snapshot: {
             /**
@@ -433,6 +699,27 @@ export interface components {
             /** Line Count */
             line_count: number;
         };
+        /**
+         * SplitEdit
+         * @description One split line of a row save; ``id`` null creates a split.
+         */
+        SplitEdit: {
+            /** Id */
+            id?: number | null;
+            /** Category Id */
+            category_id: number | null;
+            /** Memo */
+            memo: string | null;
+            /**
+             * Amount Cents
+             * @description Signed cents; the sign must match the transaction type.
+             */
+            amount_cents: number;
+            /** Tag Ids */
+            tag_ids?: number[];
+            /** New Tag Names */
+            new_tag_names?: string[];
+        };
         /** SplitRow */
         SplitRow: {
             /** Id */
@@ -452,6 +739,62 @@ export interface components {
              * @description This split line matches the filter.
              */
             matches: boolean;
+            /** Tags */
+            tags?: components["schemas"]["TagRef"][];
+        };
+        /** Tag */
+        Tag: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Line Count */
+            line_count: number;
+        };
+        /** TagCreate */
+        TagCreate: {
+            /** Name */
+            name: string;
+        };
+        /** TagRef */
+        TagRef: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** TagUpdate */
+        TagUpdate: {
+            /** Name */
+            name: string;
+        };
+        /**
+         * TransactionEdit
+         * @description The full editable state of a transaction row (PUT semantics).
+         *
+         *     Splits with an ``id`` are updated, splits without one are created, and
+         *     existing splits missing from the list are deleted.
+         */
+        TransactionEdit: {
+            /** Expected Version */
+            expected_version: number;
+            /** Payee */
+            payee: string | null;
+            /** Memo */
+            memo: string | null;
+            /**
+             * Category Id
+             * @description Must be null when is_split is true.
+             */
+            category_id: number | null;
+            /** Tag Ids */
+            tag_ids: number[];
+            /** New Tag Names */
+            new_tag_names?: string[];
+            /** Is Split */
+            is_split: boolean;
+            /** Splits */
+            splits?: components["schemas"]["SplitEdit"][];
         };
         /** TransactionPage */
         TransactionPage: {
@@ -508,8 +851,30 @@ export interface components {
             is_transfer: boolean;
             /** Matches */
             matches: boolean;
+            /**
+             * Version
+             * @description Send back as expected_version when saving an edit.
+             */
+            version: number;
+            /**
+             * Updated At
+             * @description Last edit in Spend Manager (UTC), null if never.
+             */
+            updated_at: string | null;
+            /** Tags */
+            tags?: components["schemas"]["TagRef"][];
             /** Splits */
             splits: components["schemas"]["SplitRow"][];
+        };
+        /** UndoResult */
+        UndoResult: {
+            /**
+             * Change Set Id
+             * @description The change set recording the undo.
+             */
+            change_set_id: number;
+            /** Transaction Ids */
+            transaction_ids: number[];
         };
         /** ValidationError */
         ValidationError: {
@@ -703,6 +1068,53 @@ export interface operations {
             };
         };
     };
+    create_category_api_categories_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Category"];
+                };
+            };
+            /** @description A business rule is broken; nothing was saved. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown category or tag. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_transactions_api_transactions_get: {
         parameters: {
             query?: {
@@ -883,6 +1295,477 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    save_transaction_api_transactions__transaction_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransactionEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveResult"];
+                };
+            };
+            /** @description A business rule is broken; nothing was saved. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown transaction, split or change set. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Changed elsewhere since it was read (or already undone). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bulk_categorize_api_lines_categorize_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkCategorize"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
+            /** @description A business rule is broken; nothing was saved. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown transaction, split or change set. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Changed elsewhere since it was read (or already undone). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_change_set_api_change_sets__change_set_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                change_set_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UndoResult"];
+                };
+            };
+            /** @description A business rule is broken; nothing was saved. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown transaction, split or change set. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Changed elsewhere since it was read (or already undone). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transaction_history_api_transactions__transaction_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryEntry"][];
+                };
+            };
+            /** @description Unknown transaction, split or change set. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_category_api_categories__category_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A business rule is broken; nothing was saved. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown category or tag. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_category_api_categories__category_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Category"];
+                };
+            };
+            /** @description A business rule is broken; nothing was saved. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown category or tag. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tags_api_tags_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tag"][];
+                };
+            };
+        };
+    };
+    create_tag_api_tags_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tag"];
+                };
+            };
+            /** @description A business rule is broken; nothing was saved. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown category or tag. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_tag_api_tags__tag_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A business rule is broken; nothing was saved. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown category or tag. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_tag_api_tags__tag_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tag"];
+                };
+            };
+            /** @description A business rule is broken; nothing was saved. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown category or tag. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    backup_now_api_backups_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupNowResult"];
+                };
             };
         };
     };

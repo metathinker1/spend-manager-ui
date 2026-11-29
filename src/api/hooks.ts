@@ -1,11 +1,28 @@
 // Data hooks: one per endpoint (Application Design → Component Methods §3).
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   apiQuery,
   serializeFilter,
   type TransactionFilter,
 } from '../features/transactions/filterUrl';
-import { api, ApiError, type DbHealth, unwrap, UNREACHABLE } from './client';
+import {
+  api,
+  ApiError,
+  type BulkCategorize,
+  type CategoryCreate,
+  type CategoryUpdate,
+  type DbHealth,
+  type TagUpdate,
+  type TransactionEdit,
+  unwrap,
+  UNREACHABLE,
+} from './client';
 import { type MatrixQuery, queryKeys } from './queryKeys';
 
 const REFERENCE_STALE_MS = 5 * 60_000;
@@ -51,6 +68,15 @@ export function useCategories() {
   return useQuery({
     queryKey: queryKeys.categories,
     queryFn: () => unwrap(api.GET('/api/categories')),
+    staleTime: REFERENCE_STALE_MS,
+  });
+}
+
+/** All tags with their line counts (unit 4); refreshed after every edit. */
+export function useTags() {
+  return useQuery({
+    queryKey: queryKeys.tags,
+    queryFn: () => unwrap(api.GET('/api/tags')),
     staleTime: REFERENCE_STALE_MS,
   });
 }
@@ -101,4 +127,108 @@ export function useImport() {
     onSuccess: () =>
       queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'health' }),
   });
+}
+
+/**
+ * Refresh what an edit can change: transactions, reports, categories (line
+ * counts) and tags. Resolves when the active queries have refetched, so the
+ * list shows the saved values before an edit closes (FR-V1). Inactive report
+ * queries are only marked stale (FR-V2).
+ */
+export function invalidateAfterEdit(queryClient: QueryClient): Promise<void> {
+  const keys = new Set(['transactions', 'report', 'categories', 'tags']);
+  return queryClient.invalidateQueries({
+    predicate: (query) => keys.has(String(query.queryKey[0])),
+  });
+}
+
+/** Save the full editable state of one transaction (PUT semantics). */
+export function useSaveTransaction() {
+  return useMutation({
+    mutationFn: ({ id, edit }: { id: number; edit: TransactionEdit }) =>
+      unwrap(
+        api.PUT('/api/transactions/{transaction_id}', {
+          params: { path: { transaction_id: id } },
+          body: edit,
+        }),
+      ),
+  });
+}
+
+/** Set one category on many lines in one change set (FR-B2). */
+export function useBulkCategorize() {
+  return useMutation({
+    mutationFn: (body: BulkCategorize) => unwrap(api.POST('/api/lines/categorize', { body })),
+  });
+}
+
+/** Undo a change set; the caller refreshes with `invalidateAfterEdit`. */
+export function useUndoChangeSet() {
+  return useMutation({
+    mutationFn: (changeSetId: number) =>
+      unwrap(
+        api.POST('/api/change-sets/{change_set_id}/undo', {
+          params: { path: { change_set_id: changeSetId } },
+        }),
+      ),
+  });
+}
+
+/** Back up the database now (FR-K1). Failures to back up come back as `status: failed`. */
+export function useBackupNow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/backups')),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.dbHealth }),
+  });
+}
+
+/**
+ * A catalog change (unit 5): a category or tag mutation that refreshes
+ * everything an edit can change once it succeeded (FR-C6). Not undoable (P8).
+ */
+function useCatalogMutation<Input, Output>(mutationFn: (input: Input) => Promise<Output>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () => invalidateAfterEdit(queryClient),
+  });
+}
+
+export function useCreateCategory() {
+  return useCatalogMutation((body: CategoryCreate) =>
+    unwrap(api.POST('/api/categories', { body })),
+  );
+}
+
+/** Rename and/or hide or show a category. */
+export function useUpdateCategory() {
+  return useCatalogMutation(({ id, update }: { id: number; update: CategoryUpdate }) =>
+    unwrap(
+      api.PATCH('/api/categories/{category_id}', {
+        params: { path: { category_id: id } },
+        body: update,
+      }),
+    ),
+  );
+}
+
+/** The service refuses (400) while any line uses the category (C4). */
+export function useDeleteCategory() {
+  return useCatalogMutation((id: number) =>
+    unwrap(api.DELETE('/api/categories/{category_id}', { params: { path: { category_id: id } } })),
+  );
+}
+
+export function useUpdateTag() {
+  return useCatalogMutation(({ id, update }: { id: number; update: TagUpdate }) =>
+    unwrap(api.PATCH('/api/tags/{tag_id}', { params: { path: { tag_id: id } }, body: update })),
+  );
+}
+
+/** Removes the tag from every line that has it (T3). */
+export function useDeleteTag() {
+  return useCatalogMutation((id: number) =>
+    unwrap(api.DELETE('/api/tags/{tag_id}', { params: { path: { tag_id: id } } })),
+  );
 }

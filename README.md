@@ -1,13 +1,15 @@
 # spend-manager-ui
 
 Browser UI for Spend Manager. It shows the transaction list and expense
-reports, and starts imports from MoneyWell. All data comes from
-[spend-manager-service](../spend-manager-service) (v0.3.0 or newer), which is
-the only process that opens the Spend Manager database. This first release is
-**read-only** apart from starting an import.
+reports, lets you edit transactions and splits in place, and starts imports
+from MoneyWell. All data comes from
+[spend-manager-service](../spend-manager-service) (**v0.4.0 or newer, database
+schema v3**), which is the only process that opens the Spend Manager database.
+Edits are made only here: MoneyWell is used for imports only.
 
 Built with AI-DLC. The requirements and design are in Google Drive under
-`AI-DLC → spend-manager-ui → 2026-10-31-spend-manager-ui`.
+`AI-DLC → spend-manager-ui` (`2026-10-31-spend-manager-ui` for the first
+release, `2026-11-03-transactions-inline-edit` for editing).
 
 ## Screens
 
@@ -16,6 +18,7 @@ Built with AI-DLC. The requirements and design are in Google Drive under
 | `/transactions`     | Transaction list: one row per transaction, expandable splits, filters (period, accounts, categories incl. Uncategorized, show transfers, search), matching-line summary, paging, CSV export. Filters live in the URL, so any view can be bookmarked. |
 | `/reports/spending` | Spending by category for a month or a year: table, bar chart, CSV.                                                                                                                                                                                   |
 | `/reports/matrix`   | Category by month for a calendar year or the last 12 months: table, stacked chart, CSV.                                                                                                                                                              |
+| `/categories`       | Categories & Tags: create, rename, hide/unhide and delete categories; rename and delete tags. `?tab=tags` opens the Tags tab.                                                                                                                        |
 | `/import`           | Pick a MoneyWell snapshot, confirm (the dialog names the environment), see counts, warnings and backup status.                                                                                                                                       |
 
 Every report value links to the transaction list filtered to exactly the lines
@@ -25,10 +28,82 @@ show spending as a positive number, and the list shows signed amounts.
 **Transfers:** lines in the category named `Transfer` are hidden in the list
 unless "Show transfers" is on, and they are always left out of the reports.
 
+## Categories & Tags
+
+- **Categories** are listed Expense then Income with the number of lines using
+  each; the number links to those lines (all dates). Hidden categories appear
+  with "Show hidden"; they stay assignable everywhere and show "(hidden)" in
+  pickers. The type (Expense / Income) is chosen when a category is created.
+- **Delete** is only possible for a category no line uses; otherwise move its
+  lines first (bulk categorize helps). Renaming a category to or from
+  `Transfer` changes what the list hides by default and what the reports leave
+  out; the dialog warns about it.
+- **Tags** can be renamed or deleted (deleting removes the tag from every line).
+  A MoneyWell re-import may bring renamed or deleted tags back.
+- Category and tag changes refresh the list and the reports; they can't be
+  undone.
+
+## Editing transactions
+
+- **Open**: click any cell of a row (the clicked field gets focus), or tab to
+  the row's ✎ button and press Enter. Clicking a split opens its transaction
+  with that split's field focused. One row is edited at a time.
+- **Fields**: payee, memo, category and tags of a transaction; category, memo,
+  tags and amount of each split. Date, account and the transaction amount come from
+  MoneyWell and can't be changed.
+- **New category**: the last option of a row's category picker, _+ New
+  category…_, creates one without leaving the edit (Income for a deposit,
+  Expense otherwise; the typed text becomes the name) and selects it.
+- **Splits**: _Split transaction_ turns an ordinary row into two lines (the
+  current category with the full amount, plus an empty line); _+ Add split_
+  adds a line holding whatever is still unassigned; 🗑 removes a line (the last
+  one stays). Amounts are typed without a sign: a new line takes the
+  transaction's direction, an existing line keeps its own (lines marked
+  _refund_ go the other way, as MoneyWell allows). Save is enabled when the
+  splits add up to the transaction amount ("Remaining $0.00").
+- **Tags**: the Tags column shows each line's tags (a split transaction shows
+  its own; its splits show theirs). In edit mode, type to pick an existing tag
+  from the suggestions, or type a new name and press Enter or `,`. A new tag is
+  marked "(new)" with a dashed border and only exists once you Save; Cancel
+  creates nothing. Names are trimmed, up to 50 characters, at most 20 per line;
+  a name that matches an existing tag in another case uses that tag, and
+  duplicates are ignored. Backspace in an empty Tags field removes the last tag.
+- **Keyboard**: Tab / Shift+Tab move between fields, Enter in a text field
+  saves, Ctrl/⌘+Enter saves from anywhere in the row, Escape closes an open
+  list first and otherwise cancels. In Tags, Enter adds the typed tag instead
+  of saving; Ctrl/⌘+Enter adds it and saves.
+- **Saving**: the list (and the reports) refresh from the service; a row that
+  no longer matches the filter disappears. "Saved COSTCO · Undo" stays for 10
+  seconds; Undo reverts that save on the service.
+- **Unsaved changes**: switching rows, changing filters or pages, leaving the
+  screen or closing the tab asks first (Save / Discard / Keep editing).
+- **Conflicts**: each row carries a version. If it was changed elsewhere (e.g.
+  another tab) since the edit started, Save is refused with "This transaction
+  was changed elsewhere"; _Reload_ restarts the edit from the latest values.
+
+**Bulk categorize**: tick the checkboxes of ordinary rows and of visible
+split lines (expand a split transaction to pick its lines; split parents have
+no checkbox), or use the header checkbox for every visible line on the page.
+The bar above the list shows how many lines are selected; pick a category (or
+Uncategorized) and press **Apply**. All lines change together in one save (at
+most 200), with the same version check and **Undo** as a row save. If a row
+changed elsewhere, nothing is saved, the list refreshes and Apply can be
+pressed again. The selection clears after Apply or Undo and on page or filter
+changes; it isn't available while a row is being edited.
+
+Tags are kept by Spend Manager only. A later MoneyWell re-import doesn't know
+about tags renamed or deleted here and may bring the original names back (an
+accepted limitation of this release).
+
+**Back up now** in the header asks the service to back up the database
+immediately (it skips the copy when nothing changed since the last backup).
+
 ## Requirements
 
 - Node.js ≥ 22.12 and npm
-- spend-manager-service running on `http://127.0.0.1:8000`
+- spend-manager-service v0.4.0+ running on `http://127.0.0.1:8000`, with its
+  database migrated to schema v3 (`uv run spend-manager-db migrate`, add
+  `--env production` for production; see the service README)
 
 ## Setup
 
@@ -82,9 +157,15 @@ npm run generate:api -- --from-service ../spend-manager-service   # from the ser
 ```text
 src/
   api/        schema.d.ts (generated), client.ts, hooks.ts, queryKeys.ts, queryClient.ts
-  app/        AppShell, HealthGate, NotFound, error panel and boundary, Providers
+  app/        AppShell, HealthGate, NotFound, error panel and boundary, Providers, BackupNowButton
   features/
     transactions/  page, filters, period control, table, summary, pager, filterUrl.ts, period.ts
+      edit/        rowDraft.ts (editing rules), useRowEdit.ts (state machine and save),
+                   EditableTransactionRows, CategorySelect, AmountInput,
+                   UnsavedChangesModal, undoNotification, useUndo.ts
+      bulk/        lineSelection.ts (selection rules), useLineSelection.ts, useBulkApply.ts, BulkBar
+      tags/        TagList (read mode), TagEditor (edit mode)
+    catalog/       Categories & Tags page, tables, dialogs, catalogRules.ts
     reports/       spending and matrix pages, period controls, drillDown.ts, reportCsv.ts
     import/        page, snapshot list, confirmation dialog, result
   lib/        money.ts, csv.ts, dates.ts
@@ -92,8 +173,9 @@ src/
 ```
 
 Stack: Vite, React, TypeScript (strict), Mantine (components and charts),
-TanStack Query, React Router, openapi-fetch. Money is handled as integer cents
-throughout; floating point is used only to display it.
+TanStack Query, React Router (data router, for the unsaved-changes guard),
+openapi-fetch. Money is handled as integer cents throughout: typed amounts are
+parsed from text to cents, and floating point is used only to display them.
 
 ## Testing
 
@@ -104,5 +186,7 @@ the test. No real financial data is in this repository.
 
 ## Out of scope (this release)
 
-Editing transactions, bulk categorization, rules, tags, income reports, LAN
-access or login, end-to-end browser tests.
+Changing a transaction's date, account or amount; turning a split transaction
+back into an ordinary one; rules, income reports, LAN access or login,
+end-to-end browser tests; selecting lines across pages; bulk memo or tag
+edits; merging categories or tags; undo for category and tag changes.
