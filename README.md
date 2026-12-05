@@ -16,10 +16,19 @@ release, `2026-11-03-transactions-inline-edit` for editing).
 | Route               | Screen                                                                                                                                                                                                                                               |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/transactions`     | Transaction list: one row per transaction, expandable splits, filters (period, accounts, categories incl. Uncategorized, show transfers, search), matching-line summary, paging, CSV export. Filters live in the URL, so any view can be bookmarked. |
-| `/reports/spending` | Spending by category for a month or a year: table, bar chart, CSV.                                                                                                                                                                                   |
+| `/reports/spending` | Spending by category for a month, a year or all history (`?range=all`): monthly line chart, table, bar chart, CSV.                                                                                                                                   |
 | `/reports/matrix`   | Category by month for a calendar year or the last 12 months: table, stacked chart, CSV.                                                                                                                                                              |
 | `/categories`       | Categories & Tags: create, rename, hide/unhide and delete categories; rename and delete tags. `?tab=tags` opens the Tags tab.                                                                                                                        |
 | `/import`           | Pick a MoneyWell snapshot, confirm (the dialog names the environment), see counts, warnings and backup status.                                                                                                                                       |
+
+**Spending line chart:** click a row of the Spending table (or press Enter on
+its category name) to chart that category month by month; click it again, or
+click Total, to chart total spending. The selection is kept in the URL
+(`?category=12`, `?category=uncategorized`) and survives period changes. A
+year shows its 12 months, All shows every month from the first transaction, and
+a month shows the 12 months ending with it (marked). Months with no lines are
+gaps; the dashed line is the monthly average (gaps count as zero). The
+Spending amounts still open the transaction list.
 
 Every report value links to the transaction list filtered to exactly the lines
 behind it. The list total equals the report value with the sign flipped: reports
