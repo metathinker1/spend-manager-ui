@@ -23,7 +23,7 @@ import {
   unwrap,
   UNREACHABLE,
 } from './client';
-import { type MatrixQuery, queryKeys } from './queryKeys';
+import { type MatrixQuery, queryKeys, type SpendingQuery } from './queryKeys';
 
 const REFERENCE_STALE_MS = 5 * 60_000;
 const DATA_STALE_MS = 30_000;
@@ -90,9 +90,9 @@ export function useTransactions(filter: TransactionFilter) {
   });
 }
 
-export function useSpendingByCategory(params: { year: number; month?: number }) {
+export function useSpendingByCategory(params: SpendingQuery) {
   return useQuery({
-    queryKey: queryKeys.spending(params.year, params.month),
+    queryKey: queryKeys.spending(params),
     queryFn: () =>
       unwrap(api.GET('/api/reports/spending-by-category', { params: { query: params } })),
     staleTime: DATA_STALE_MS,

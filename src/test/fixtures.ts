@@ -209,6 +209,18 @@ function cells(values: Record<string, number>): number[] {
   return LAST12_MONTHS.map((month) => values[month] ?? 0);
 }
 
+/** One line in every month with a value. */
+function counts(values: Record<string, number>): number[] {
+  return LAST12_MONTHS.map((month) => (month in values ? 1 : 0));
+}
+
+const MATRIX_CELLS = {
+  groceries: { '2025-06': 999, '2026-01': 5000, '2026-02': 8000, '2026-03': -1500 },
+  household: { '2025-12': 7000, '2026-02': 4000 },
+  dining: { '2026-01': 3500 },
+  uncategorized: { '2026-02': 1234, '2026-03': 5000 },
+};
+
 export const matrixLast12: CategoryByMonthReport = {
   period: {
     kind: 'last12',
@@ -222,25 +234,29 @@ export const matrixLast12: CategoryByMonthReport = {
     {
       category_id: GROCERIES,
       category_name: 'Groceries',
-      cells_cents: cells({ '2025-06': 999, '2026-01': 5000, '2026-02': 8000, '2026-03': -1500 }),
+      cells_cents: cells(MATRIX_CELLS.groceries),
+      line_counts: counts(MATRIX_CELLS.groceries),
       total_cents: 12499,
     },
     {
       category_id: HOUSEHOLD,
       category_name: 'Household',
-      cells_cents: cells({ '2025-12': 7000, '2026-02': 4000 }),
+      cells_cents: cells(MATRIX_CELLS.household),
+      line_counts: counts(MATRIX_CELLS.household),
       total_cents: 11000,
     },
     {
       category_id: DINING,
       category_name: 'Dining',
-      cells_cents: cells({ '2026-01': 3500 }),
+      cells_cents: cells(MATRIX_CELLS.dining),
+      line_counts: counts(MATRIX_CELLS.dining),
       total_cents: 3500,
     },
     {
       category_id: null,
       category_name: 'Uncategorized',
-      cells_cents: cells({ '2026-02': 1234, '2026-03': 5000 }),
+      cells_cents: cells(MATRIX_CELLS.uncategorized),
+      line_counts: counts(MATRIX_CELLS.uncategorized),
       total_cents: 6234,
     },
   ],
@@ -251,6 +267,9 @@ export const matrixLast12: CategoryByMonthReport = {
     '2026-02': 13234,
     '2026-03': 3500,
   }),
+  column_line_counts: LAST12_MONTHS.map((_month, i) =>
+    Object.values(MATRIX_CELLS).reduce((sum, values) => sum + counts(values)[i]!, 0),
+  ),
   grand_total_cents: 33233,
 };
 

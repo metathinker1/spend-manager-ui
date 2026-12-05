@@ -9,9 +9,20 @@ export const queryKeys = {
   tags: ['tags'] as const,
   snapshots: ['snapshots'] as const,
   transactions: (search: string) => ['transactions', search] as const,
-  spending: (year: number, month?: number) => ['report', 'spending', year, month ?? null] as const,
+  spending: (period: SpendingQuery) =>
+    'range' in period
+      ? (['report', 'spending', 'all'] as const)
+      : (['report', 'spending', period.year, period.month ?? null] as const),
   matrix: (period: MatrixQuery) =>
-    ['report', 'matrix', 'year' in period ? period.year : 'last12'] as const,
+    'year' in period
+      ? (['report', 'matrix', period.year] as const)
+      : period.range === 'all'
+        ? (['report', 'matrix', 'all'] as const)
+        : (['report', 'matrix', 'last12', period.end ?? null] as const),
 };
 
-export type MatrixQuery = { year: number } | { range: 'last12' };
+/** Spending by category: a month, a year or the whole history. */
+export type SpendingQuery = { year: number; month?: number } | { range: 'all' };
+
+/** Category by month: a year, 12 months (ending this month or `end`, YYYY-MM) or all history. */
+export type MatrixQuery = { year: number } | { range: 'last12'; end?: string } | { range: 'all' };
