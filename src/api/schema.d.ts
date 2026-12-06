@@ -176,7 +176,9 @@ export interface paths {
         };
         /**
          * Get Spending By Category
-         * @description Expense spending per category for a month or a calendar year.
+         * @description Expense spending per category for a month, a calendar year or the whole history.
+         *
+         *     Exactly one of ``year`` and ``range`` must be given; ``month`` needs ``year``.
          */
         get: operations["get_spending_by_category_api_reports_spending_by_category_get"];
         put?: never;
@@ -196,9 +198,9 @@ export interface paths {
         };
         /**
          * Get Category By Month
-         * @description Expense spending per category and month, for a calendar year or the last 12 months.
+         * @description Expense spending per category and month, for a calendar year, 12 months or all history.
          *
-         *     Exactly one of ``year`` and ``range`` must be given.
+         *     Exactly one of ``year`` and ``range`` must be given; ``end`` only with ``range=last12``.
          */
         get: operations["get_category_by_month_api_reports_category_by_month_get"];
         put?: never;
@@ -486,6 +488,11 @@ export interface components {
             rows: components["schemas"]["MatrixRow"][];
             /** Column Totals Cents */
             column_totals_cents: number[];
+            /**
+             * Column Line Counts
+             * @description Spending lines per month over all rows, aligned to ``months``.
+             */
+            column_line_counts: number[];
             /** Grand Total Cents */
             grand_total_cents: number;
         };
@@ -599,6 +606,11 @@ export interface components {
              * @description Spending per month, aligned to ``months``.
              */
             cells_cents: number[];
+            /**
+             * Line Counts
+             * @description Spending lines per month, aligned to ``months``; 0 means no lines.
+             */
+            line_counts: number[];
             /** Total Cents */
             total_cents: number;
         };
@@ -631,7 +643,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "month" | "year" | "last12";
+            kind: "month" | "year" | "last12" | "all";
             /**
              * Date From
              * Format: date
@@ -1207,10 +1219,12 @@ export interface operations {
     };
     get_spending_by_category_api_reports_spending_by_category_get: {
         parameters: {
-            query: {
-                year: number;
+            query?: {
+                year?: number | null;
                 /** @description Omit for the whole year. */
                 month?: number | null;
+                /** @description all: the whole transaction history. */
+                range?: "all" | null;
             };
             header?: never;
             path?: never;
@@ -1242,8 +1256,10 @@ export interface operations {
         parameters: {
             query?: {
                 year?: number | null;
-                /** @description last12: this month and the 11 before. */
-                range?: "last12" | null;
+                /** @description last12: this month (or ``end``) and the 11 before; all: the whole transaction history. */
+                range?: ("last12" | "all") | null;
+                /** @description With range=last12: the last month, YYYY-MM. Default: this month. */
+                end?: string | null;
             };
             header?: never;
             path?: never;

@@ -22,6 +22,7 @@ describe('matrixChartData', () => {
       category_id: i + 1,
       category_name: `Cat ${i + 1}`,
       cells_cents: matrixLast12.months.map(() => (10 - i) * 100),
+      line_counts: matrixLast12.months.map(() => 1),
       total_cents: (10 - i) * 1200,
     }));
     const report: CategoryByMonthReport = { ...matrixLast12, rows };

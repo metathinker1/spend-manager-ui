@@ -2,9 +2,9 @@ import { Group, SegmentedControl } from '@mantine/core';
 import type { MatrixQuery } from '../../api/queryKeys';
 import { addMonths, currentYearMonth, monthLabel } from '../../lib/dates';
 import { Stepper } from '../transactions/PeriodControl';
-import type { SpendingPeriod } from './reportPeriod';
+import { isAllPeriod, type SpendingPeriod } from './reportPeriod';
 
-/** Month | Year with ‹ › stepping (spending by category). */
+/** Month | Year | All, with ‹ › stepping for Month and Year (spending by category). */
 export function SpendingPeriodControl({
   value,
   onChange,
@@ -12,40 +12,57 @@ export function SpendingPeriodControl({
   value: SpendingPeriod;
   onChange: (period: SpendingPeriod) => void;
 }) {
-  const month = value.month;
+  const mode = isAllPeriod(value) ? 'all' : value.month === undefined ? 'year' : 'month';
   return (
     <Group gap="sm">
       <SegmentedControl
         size="xs"
         aria-label="Report period"
-        value={month === undefined ? 'year' : 'month'}
+        value={mode}
         data={[
           { value: 'month', label: 'Month' },
           { value: 'year', label: 'Year' },
+          { value: 'all', label: 'All' },
         ]}
-        onChange={(mode) => {
+        onChange={(next) => {
           const now = currentYearMonth();
-          onChange(
-            mode === 'month'
-              ? { year: value.year, month: value.year === now.year ? now.month : 12 }
-              : { year: value.year },
-          );
+          if (next === 'all') onChange({ range: 'all' });
+          else if (isAllPeriod(value)) {
+            onChange(next === 'month' ? now : { year: now.year });
+          } else if (next === 'month') {
+            onChange({ year: value.year, month: value.year === now.year ? now.month : 12 });
+          } else onChange({ year: value.year });
         }}
       />
-      {month === undefined ? (
-        <Stepper
-          name="year"
-          label={String(value.year)}
-          onStep={(delta) => onChange({ year: value.year + delta })}
-        />
-      ) : (
-        <Stepper
-          name="month"
-          label={monthLabel({ year: value.year, month })}
-          onStep={(delta) => onChange(addMonths({ year: value.year, month }, delta))}
-        />
-      )}
+      <SpendingStepper value={value} onChange={onChange} />
     </Group>
+  );
+}
+
+function SpendingStepper({
+  value,
+  onChange,
+}: {
+  value: SpendingPeriod;
+  onChange: (period: SpendingPeriod) => void;
+}) {
+  if (isAllPeriod(value)) return null;
+  const { year, month } = value;
+  if (month === undefined) {
+    return (
+      <Stepper
+        name="year"
+        label={String(year)}
+        onStep={(delta) => onChange({ year: year + delta })}
+      />
+    );
+  }
+  return (
+    <Stepper
+      name="month"
+      label={monthLabel({ year, month })}
+      onStep={(delta) => onChange(addMonths({ year, month }, delta))}
+    />
   );
 }
 
