@@ -377,6 +377,111 @@ export interface paths {
         patch: operations["update_tag_api_tags__tag_id__patch"];
         trace?: never;
     };
+    "/api/payee-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Payee Defaults
+         * @description Every stored payee with its default categories, by display name.
+         */
+        get: operations["list_payee_defaults_api_payee_defaults_get"];
+        put?: never;
+        /**
+         * Create Payee Default
+         * @description Add a payee by name; its key is computed from the name.
+         */
+        post: operations["create_payee_default_api_payee_defaults_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payee-defaults/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Payee Key
+         * @description The normalized key of ``payee`` and the entry already stored under it, if any.
+         */
+        get: operations["get_payee_key_api_payee_defaults_key_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payee-defaults/initialize/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Initialization
+         * @description Defaults proposed from the transactions and splits; nothing is changed.
+         */
+        get: operations["preview_initialization_api_payee_defaults_initialize_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payee-defaults/initialize/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply Initialization
+         * @description Apply the proposals of the selected payee keys (recomputed on the server).
+         */
+        post: operations["apply_initialization_api_payee_defaults_initialize_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payee-defaults/{payee_default_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Payee Default
+         * @description Replace the payee's default categories (an empty list means no default).
+         */
+        put: operations["update_payee_default_api_payee_defaults__payee_default_id__put"];
+        post?: never;
+        /** Delete Payee Default */
+        delete: operations["delete_payee_default_api_payee_defaults__payee_default_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backups": {
         parameters: {
             query?: never;
@@ -592,6 +697,37 @@ export interface components {
             /** Output File */
             output_file: string;
         };
+        /** InitializeApply */
+        InitializeApply: {
+            /** Payee Keys */
+            payee_keys: string[];
+        };
+        /** InitializePreview */
+        InitializePreview: {
+            /**
+             * Proposals
+             * @description New first, then changed; each by display name.
+             */
+            proposals: components["schemas"]["PayeeDefaultProposal"][];
+            /** New Count */
+            new_count: number;
+            /** Changed Count */
+            changed_count: number;
+            /** Unchanged Count */
+            unchanged_count: number;
+        };
+        /** InitializeResult */
+        InitializeResult: {
+            /** Added */
+            added: number;
+            /** Replaced */
+            replaced: number;
+            /**
+             * Skipped
+             * @description Selected keys that were not (or no longer) proposed.
+             */
+            skipped: number;
+        };
         /** MatrixRow */
         MatrixRow: {
             /**
@@ -636,6 +772,79 @@ export interface components {
             /** Warnings */
             warnings: string[];
             backup: components["schemas"]["BackupStatus"];
+            /**
+             * Payee Defaults Applied
+             * @description New lines categorized by their payee's single default category.
+             */
+            payee_defaults_applied: number;
+        };
+        /** PayeeDefault */
+        PayeeDefault: {
+            /** Id */
+            id: number;
+            /**
+             * Payee Key
+             * @description Normalized payee text that transactions are matched by.
+             */
+            payee_key: string;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Category Ids
+             * @description Ascending. One = applied on import; none or several = stored only.
+             */
+            category_ids: number[];
+            /** Updated At */
+            updated_at: string;
+        };
+        /** PayeeDefaultCreate */
+        PayeeDefaultCreate: {
+            /** Display Name */
+            display_name: string;
+            /** Category Ids */
+            category_ids?: number[];
+        };
+        /** PayeeDefaultProposal */
+        PayeeDefaultProposal: {
+            /** Payee Key */
+            payee_key: string;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "changed";
+            /** Entry Id */
+            entry_id: number | null;
+            /** Current Category Ids */
+            current_category_ids: number[];
+            /** Proposed Category Ids */
+            proposed_category_ids: number[];
+            /** Categorized Line Count */
+            categorized_line_count: number;
+            /** Has Splits */
+            has_splits: boolean;
+        };
+        /** PayeeDefaultUpdate */
+        PayeeDefaultUpdate: {
+            /** Category Ids */
+            category_ids: number[];
+        };
+        /** PayeeKey */
+        PayeeKey: {
+            /** Payee */
+            payee: string;
+            /**
+             * Payee Key
+             * @description "" when the text has nothing to match on.
+             */
+            payee_key: string;
+            /**
+             * Existing Id
+             * @description Entry already stored under this key.
+             */
+            existing_id: number | null;
         };
         /** Period */
         Period: {
@@ -1748,6 +1957,249 @@ export interface operations {
                 content?: never;
             };
             /** @description Unknown category or tag. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_payee_defaults_api_payee_defaults_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayeeDefault"][];
+                };
+            };
+        };
+    };
+    create_payee_default_api_payee_defaults_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayeeDefaultCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayeeDefault"];
+                };
+            };
+            /** @description A business rule is broken; nothing was saved. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown payee default. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_payee_key_api_payee_defaults_key_get: {
+        parameters: {
+            query: {
+                payee: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayeeKey"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_initialization_api_payee_defaults_initialize_preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InitializePreview"];
+                };
+            };
+        };
+    };
+    apply_initialization_api_payee_defaults_initialize_apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InitializeApply"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InitializeResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_payee_default_api_payee_defaults__payee_default_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payee_default_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayeeDefaultUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayeeDefault"];
+                };
+            };
+            /** @description A business rule is broken; nothing was saved. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown payee default. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_payee_default_api_payee_defaults__payee_default_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payee_default_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A business rule is broken; nothing was saved. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown payee default. */
             404: {
                 headers: {
                     [name: string]: unknown;

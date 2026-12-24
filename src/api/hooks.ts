@@ -18,6 +18,8 @@ import {
   type CategoryCreate,
   type CategoryUpdate,
   type DbHealth,
+  type PayeeDefaultCreate,
+  type PayeeDefaultUpdate,
   type TagUpdate,
   type TransactionEdit,
   unwrap,
@@ -131,12 +133,12 @@ export function useImport() {
 
 /**
  * Refresh what an edit can change: transactions, reports, categories (line
- * counts) and tags. Resolves when the active queries have refetched, so the
+ * counts), tags and payee defaults (a deleted category leaves them). Resolves when the active queries have refetched, so the
  * list shows the saved values before an edit closes (FR-V1). Inactive report
  * queries are only marked stale (FR-V2).
  */
 export function invalidateAfterEdit(queryClient: QueryClient): Promise<void> {
-  const keys = new Set(['transactions', 'report', 'categories', 'tags']);
+  const keys = new Set(['transactions', 'report', 'categories', 'tags', 'payeeDefaults']);
   return queryClient.invalidateQueries({
     predicate: (query) => keys.has(String(query.queryKey[0])),
   });
@@ -230,5 +232,78 @@ export function useUpdateTag() {
 export function useDeleteTag() {
   return useCatalogMutation((id: number) =>
     unwrap(api.DELETE('/api/tags/{tag_id}', { params: { path: { tag_id: id } } })),
+  );
+}
+
+// --- Payee default categories (payee-default-categories unit 2 FD §1) -----------
+
+/** Every stored payee with its default categories, by display name. */
+export function usePayeeDefaults() {
+  return useQuery({
+    queryKey: queryKeys.payeeDefaults,
+    queryFn: () => unwrap(api.GET('/api/payee-defaults')),
+    staleTime: DATA_STALE_MS,
+  });
+}
+
+/** The normalized key of a typed name (the service owns the rule). */
+export function usePayeeKey(payee: string, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.payeeKey(payee),
+    queryFn: () => unwrap(api.GET('/api/payee-defaults/key', { params: { query: { payee } } })),
+    enabled,
+    staleTime: 0,
+  });
+}
+
+/** Proposals from the transactions; always fetched fresh when the panel opens. */
+export function useInitializePreview(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.payeeInitPreview,
+    queryFn: () => unwrap(api.GET('/api/payee-defaults/initialize/preview')),
+    enabled,
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+}
+
+function usePayeeMutation<Input, Output>(mutationFn: (input: Input) => Promise<Output>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.payeeDefaults }),
+  });
+}
+
+export function useApplyInitialization() {
+  return usePayeeMutation((payeeKeys: string[]) =>
+    unwrap(api.POST('/api/payee-defaults/initialize/apply', { body: { payee_keys: payeeKeys } })),
+  );
+}
+
+export function useCreatePayeeDefault() {
+  return usePayeeMutation((body: PayeeDefaultCreate) =>
+    unwrap(api.POST('/api/payee-defaults', { body })),
+  );
+}
+
+export function useUpdatePayeeDefault() {
+  return usePayeeMutation(({ id, update }: { id: number; update: PayeeDefaultUpdate }) =>
+    unwrap(
+      api.PUT('/api/payee-defaults/{payee_default_id}', {
+        params: { path: { payee_default_id: id } },
+        body: update,
+      }),
+    ),
+  );
+}
+
+export function useDeletePayeeDefault() {
+  return usePayeeMutation((id: number) =>
+    unwrap(
+      api.DELETE('/api/payee-defaults/{payee_default_id}', {
+        params: { path: { payee_default_id: id } },
+      }),
+    ),
   );
 }
