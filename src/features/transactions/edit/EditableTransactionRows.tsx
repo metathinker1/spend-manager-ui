@@ -273,6 +273,7 @@ export function EditableTransactionRows({
           const isChanged = changed.has(`split:${split.key}`);
           const rowClass = [
             classes.splitRow,
+            workflow ? classes.belowPanel : undefined,
             highlightedSplit === index ? classes.errorRow : undefined,
           ].join(' ');
           return (

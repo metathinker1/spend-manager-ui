@@ -1,10 +1,9 @@
 import { Button, Checkbox, Group, Text } from '@mantine/core';
 import { useState } from 'react';
-import type { Category, PayeeBulkInfo } from '../../../api/client';
+import type { Category } from '../../../api/client';
 import type { SplitRun } from './useSplitRun';
 
 interface Props {
-  info: PayeeBulkInfo;
   run: SplitRun;
   categories: Category[];
   /** Another edit is open; asks about its unsaved changes first. */
@@ -12,7 +11,7 @@ interface Props {
 }
 
 /** The controls of the split workflow (bulk-categorize-by-payee unit 2 FD §2). */
-export function SplitRunBar({ info, run, categories, confirmLeave }: Props) {
+export function SplitRunBar({ run, categories, confirmLeave }: Props) {
   const [many, setMany] = useState(false);
   const elsewhere = run.left - run.open.length;
 
@@ -90,8 +89,8 @@ export function SplitRunBar({ info, run, categories, confirmLeave }: Props) {
           </Button>
         )}
       </Group>
-      {info.covered.length > 0 && (
-        <Text size="sm" c="red" aria-live="polite" data-testid="split-run-message">
+      {run.message && (
+        <Text size="sm" c="red" role="alert" data-testid="split-run-message">
           {run.message}
         </Text>
       )}

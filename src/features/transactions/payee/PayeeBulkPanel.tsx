@@ -68,11 +68,11 @@ function Content({
   return (
     <>
       <Text size="sm" aria-live="polite" data-testid="payee-count">
-        <b>{info.display_name}</b> · {transactionsText(count)} without a category{' '}
-        {count === 1 ? 'matches' : 'match'}
+        <b>{info.display_name}</b>
+        {!run.active && ` · ${transactionsText(count)} without a category`}
       </Text>
       {run.active ? (
-        <SplitRunBar {...{ info, run, categories, confirmLeave }} />
+        <SplitRunBar {...{ run, categories, confirmLeave }} />
       ) : info.kind === 'single_category' ? (
         <PayeeCategoryForm
           key={`${info.payee_key}:${info.default_category_ids.join()}`}
@@ -86,7 +86,7 @@ function Content({
           to prefill splits.
         </Text>
       ) : (
-        <SplitRunBar {...{ info, run, categories, confirmLeave }} />
+        <SplitRunBar {...{ run, categories, confirmLeave }} />
       )}
     </>
   );

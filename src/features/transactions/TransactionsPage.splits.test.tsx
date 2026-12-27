@@ -457,6 +457,18 @@ describe('Leaving with entered amounts (L1, L2, K4)', () => {
     await waitFor(after);
   });
 
+  it('Escape closes an open category list first', async () => {
+    fakeService(rows);
+    const { user } = await openSplits();
+    await user.click(cell(600, 1, 'category'));
+    expect(cell(600, 1, 'category')).toHaveAttribute('aria-expanded', 'true');
+
+    await user.keyboard('{Escape}');
+    expect(openIds()).toEqual([600]);
+    await user.keyboard('{Escape}');
+    expect(openIds()).toEqual([]);
+  });
+
   it('does not ask without entered amounts', async () => {
     fakeService(rows);
     const { user } = await openSplits({ many: true });

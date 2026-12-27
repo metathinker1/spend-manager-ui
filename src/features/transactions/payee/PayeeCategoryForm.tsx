@@ -71,9 +71,11 @@ export function PayeeCategoryForm({ filter, info, categories, confirmLeave, undo
           Replaces this payee&apos;s {defaults.length} defaults. Undo won&apos;t bring them back.
         </Text>
       )}
-      <Text size="sm" c="red" aria-live="polite" data-testid="payee-message">
-        {message}
-      </Text>
+      {message && (
+        <Text size="sm" c="red" role="alert" data-testid="payee-message">
+          {message}
+        </Text>
+      )}
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { type ComboboxParsedItem, defaultOptionsFilter, Select } from '@mantine/core';
 import { useMemo, useState } from 'react';
 import type { Category } from '../../../api/client';
+import { useLazyDropdown } from './useLazyDropdown';
 import { categoryOptions, UNCATEGORIZED_VALUE } from '../categoryOptions';
 
 /** The value of the "+ New category…" option (unit 5 FD §3.3). */
@@ -59,6 +60,7 @@ export function CategorySelect({
   ...rest
 }: Props) {
   const [search, setSearch] = useState('');
+  const { keepMounted, handlers } = useLazyDropdown();
   const data = useMemo(() => {
     const groups = pickerGroups(categories, first, categoryRequired);
     return onCreate
@@ -71,6 +73,7 @@ export function CategorySelect({
   return (
     <Select
       {...rest}
+      {...handlers}
       aria-label={label}
       size="xs"
       data={data}
@@ -102,7 +105,7 @@ export function CategorySelect({
       disabled={disabled}
       nothingFoundMessage="No matching category"
       maxDropdownHeight={280}
-      comboboxProps={{ width: 260, position: 'bottom-start' }}
+      comboboxProps={{ width: 260, position: 'bottom-start', keepMounted }}
     />
   );
 }
