@@ -29,6 +29,13 @@ export type BulkResult = Schemas['BulkResult'];
 export type CategoryCreate = Schemas['CategoryCreate'];
 export type CategoryUpdate = Schemas['CategoryUpdate'];
 export type TagUpdate = Schemas['TagUpdate'];
+export type PayeeDefault = Schemas['PayeeDefault'];
+export type PayeeDefaultCreate = Schemas['PayeeDefaultCreate'];
+export type PayeeDefaultUpdate = Schemas['PayeeDefaultUpdate'];
+export type PayeeKey = Schemas['PayeeKey'];
+export type PayeeDefaultProposal = Schemas['PayeeDefaultProposal'];
+export type InitializePreview = Schemas['InitializePreview'];
+export type InitializeResult = Schemas['InitializeResult'];
 
 /**
  * A failed request: `status` 0 means the service could not be reached.

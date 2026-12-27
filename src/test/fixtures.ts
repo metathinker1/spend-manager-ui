@@ -5,6 +5,8 @@ import type {
   Category,
   CategoryByMonthReport,
   ImportResponse,
+  InitializePreview,
+  PayeeDefault,
   SaveResult,
   Snapshot,
   SpendingByCategoryReport,
@@ -292,4 +294,76 @@ export const importResponse: ImportResponse = {
   },
   warnings: ['activity X has no account; skipped'],
   backup: { status: 'created', file: 'spend_manager_development_20261101.db' },
+  payee_defaults_applied: 3,
+};
+
+// --- Payee defaults (payee-default-categories unit 2) ---------------------------
+
+export const payeeDefaults: PayeeDefault[] = [
+  {
+    id: 1,
+    payee_key: 'costco',
+    display_name: 'COSTCO',
+    category_ids: [GROCERIES, HOUSEHOLD],
+    updated_at: '2026-12-20T15:00:00+00:00',
+  },
+  {
+    id: 2,
+    payee_key: 'safeway',
+    display_name: 'Safeway',
+    category_ids: [GROCERIES],
+    updated_at: '2026-12-21T15:00:00+00:00',
+  },
+  {
+    id: 3,
+    payee_key: 'cafe rio',
+    display_name: 'Cafe Rio #12',
+    category_ids: [DINING],
+    updated_at: '2026-12-22T15:00:00+00:00',
+  },
+  {
+    id: 4,
+    payee_key: 'paypal',
+    display_name: 'PAYPAL *XYZ',
+    category_ids: [],
+    updated_at: '2026-12-23T15:00:00+00:00',
+  },
+];
+
+export const initializePreview: InitializePreview = {
+  proposals: [
+    {
+      payee_key: 'target',
+      display_name: 'Target',
+      status: 'new',
+      entry_id: null,
+      current_category_ids: [],
+      proposed_category_ids: [HOUSEHOLD],
+      categorized_line_count: 5,
+      has_splits: false,
+    },
+    {
+      payee_key: 'whole foods',
+      display_name: 'WHOLE FOODS',
+      status: 'new',
+      entry_id: null,
+      current_category_ids: [],
+      proposed_category_ids: [GROCERIES, HOUSEHOLD],
+      categorized_line_count: 7,
+      has_splits: true,
+    },
+    {
+      payee_key: 'safeway',
+      display_name: 'Safeway',
+      status: 'changed',
+      entry_id: 2,
+      current_category_ids: [GROCERIES],
+      proposed_category_ids: [HOUSEHOLD],
+      categorized_line_count: 9,
+      has_splits: false,
+    },
+  ],
+  new_count: 2,
+  changed_count: 1,
+  unchanged_count: 4,
 };

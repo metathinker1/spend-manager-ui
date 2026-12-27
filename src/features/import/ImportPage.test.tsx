@@ -72,6 +72,9 @@ describe('ImportPage', () => {
     expect(within(result).getByTestId('import-backup')).toHaveTextContent(
       'Backup: created spend_manager_development_20261101.db',
     );
+    expect(within(result).getByTestId('import-result-payee-defaults')).toHaveTextContent(
+      'Categorized by payee defaults: 3',
+    );
     expect(invalidate).toHaveBeenCalledOnce();
     const { predicate } = invalidate.mock.calls[0]![0] as unknown as {
       predicate: (q: { queryKey: unknown[] }) => boolean;
@@ -79,6 +82,7 @@ describe('ImportPage', () => {
     expect(predicate({ queryKey: ['transactions', ''] })).toBe(true);
     expect(predicate({ queryKey: ['dbHealth'] })).toBe(true);
     expect(predicate({ queryKey: ['health'] })).toBe(false);
+    expect(predicate({ queryKey: ['payeeDefaults'] })).toBe(true);
   });
 
   it('shows a failed backup as a warning', async () => {

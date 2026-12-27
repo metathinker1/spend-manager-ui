@@ -10,6 +10,7 @@ import { TransactionsPage } from './features/transactions/TransactionsPage';
 const SpendingReportPage = lazy(() => import('./features/reports/SpendingReportPage'));
 const MatrixReportPage = lazy(() => import('./features/reports/MatrixReportPage'));
 const CatalogPage = lazy(() => import('./features/catalog/CatalogPage'));
+const PayeesPage = lazy(() => import('./features/payees/PayeesPage'));
 
 export function App() {
   return (
@@ -45,6 +46,14 @@ export function App() {
           element={
             <HealthGate>
               <CatalogPage />
+            </HealthGate>
+          }
+        />
+        <Route
+          path="payees"
+          element={
+            <HealthGate>
+              <PayeesPage />
             </HealthGate>
           }
         />

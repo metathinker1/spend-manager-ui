@@ -4,7 +4,9 @@ import {
   allTags,
   categories,
   importResponse,
+  initializePreview,
   matrixLast12,
+  payeeDefaults,
   saveResult,
   snapshots,
   spendingYear,
@@ -34,6 +36,45 @@ export const handlers = [
   http.get('*/api/moneywell-snapshots', () => HttpResponse.json(snapshots)),
   http.post('*/imports/moneywell-store', () => HttpResponse.json(importResponse, { status: 201 })),
   http.get('*/api/tags', () => HttpResponse.json(allTags)),
+  http.get('*/api/payee-defaults', () => HttpResponse.json(payeeDefaults)),
+  http.get('*/api/payee-defaults/key', ({ request }) => {
+    const payee = new URL(request.url).searchParams.get('payee') ?? '';
+    const key = payee
+      .toLowerCase()
+      .replace(/\*\S*/g, ' ')
+      .replace(/\d+/g, ' ')
+      .replace(/[^\p{L}\p{N}&'\s]|_/gu, ' ')
+      .split(/\s+/)
+      .filter(Boolean)
+      .join(' ');
+    const existing = payeeDefaults.find((p) => p.payee_key === key);
+    return HttpResponse.json({ payee, payee_key: key, existing_id: existing?.id ?? null });
+  }),
+  http.get('*/api/payee-defaults/initialize/preview', () => HttpResponse.json(initializePreview)),
+  http.post('*/api/payee-defaults/initialize/apply', async ({ request }) => {
+    const { payee_keys } = (await request.json()) as { payee_keys: string[] };
+    return HttpResponse.json({ added: payee_keys.length, replaced: 0, skipped: 0 });
+  }),
+  http.post('*/api/payee-defaults', async ({ request }) => {
+    const body = (await request.json()) as { display_name: string; category_ids: number[] };
+    return HttpResponse.json(
+      {
+        id: 99,
+        payee_key: body.display_name.toLowerCase(),
+        display_name: body.display_name,
+        category_ids: [...body.category_ids].sort((a, b) => a - b),
+        updated_at: '2026-12-24T12:00:00+00:00',
+      },
+      { status: 201 },
+    );
+  }),
+  http.put('*/api/payee-defaults/:id', async ({ params, request }) => {
+    const current = payeeDefaults.find((p) => p.id === Number(params.id));
+    if (!current) return HttpResponse.json({ detail: 'not found' }, { status: 404 });
+    const { category_ids } = (await request.json()) as { category_ids: number[] };
+    return HttpResponse.json({ ...current, category_ids: [...category_ids].sort((a, b) => a - b) });
+  }),
+  http.delete('*/api/payee-defaults/:id', () => new HttpResponse(null, { status: 204 })),
   http.post('*/api/categories', async ({ request }) => {
     const body = (await request.json()) as { name: string; type: 'income' | 'expense' };
     return HttpResponse.json(

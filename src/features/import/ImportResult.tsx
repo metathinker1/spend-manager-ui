@@ -53,6 +53,9 @@ export function ImportResult({ result }: { result: ImportResponse }) {
           ))}
         </Table.Tbody>
       </Table>
+      <Text size="sm" data-testid="import-result-payee-defaults">
+        Categorized by payee defaults: {result.payee_defaults_applied}
+      </Text>
       {result.warnings.length > 0 && (
         <Alert color="yellow" title={`Warnings (${result.warnings.length})`}>
           <List size="sm">

@@ -19,7 +19,8 @@ release, `2026-11-03-transactions-inline-edit` for editing).
 | `/reports/spending` | Spending by category for a month, a year or all history (`?range=all`): monthly line chart, table, bar chart, CSV.                                                                                                                                   |
 | `/reports/matrix`   | Category by month for a calendar year or the last 12 months: table, stacked chart, CSV.                                                                                                                                                              |
 | `/categories`       | Categories & Tags: create, rename, hide/unhide and delete categories; rename and delete tags. `?tab=tags` opens the Tags tab.                                                                                                                        |
-| `/import`           | Pick a MoneyWell snapshot, confirm (the dialog names the environment), see counts, warnings and backup status.                                                                                                                                       |
+| `/payees`           | Payees: default categories per payee — initialize them from your transactions, add a payee, edit or delete its defaults. Search and kind filter live in the URL (`?q=&kind=`).                                                                       |
+| `/import`           | Pick a MoneyWell snapshot, confirm (the dialog names the environment), see counts, warnings, backup status and how many lines payee defaults categorized.                                                                                            |
 
 **Spending line chart:** click a row of the Spending table (or press Enter on
 its category name) to chart that category month by month; click it again, or
@@ -51,6 +52,33 @@ unless "Show transfers" is on, and they are always left out of the reports.
   A MoneyWell re-import may bring renamed or deleted tags back.
 - Category and tag changes refresh the list and the reports; they can't be
   undone.
+
+## Payees
+
+Default categories are stored per **payee**, matched on a normalized form of
+the payee text (lower-case, without `*` reference codes, digits or most
+punctuation), so `AMAZON PRIME*B94J7` and `Amazon Prime*Q1` are one payee. The
+service owns this rule; the Add payee dialog shows the result as you type
+("Matches payees like: `amazon prime`").
+
+- **Kinds**: _Single_ (one category — applied on import), _Multiple_ (stored
+  only), _None_ (no default).
+- **Initialize from transactions** previews defaults computed from your lines:
+  payees with split transactions get all their categories, others their most
+  common one (at least 3 categorized lines; hidden categories ignored). New
+  payees start selected, changes to existing ones start unselected; Apply
+  writes only what is selected, so your edits are never overwritten unless you
+  choose to.
+- **Add payee / Edit**: pick the categories (hidden categories aren't offered,
+  except one the payee already has). A name that matches a stored payee or has
+  no letters can't be added.
+- **On import**, a new uncategorized, non-split transaction gets its payee's
+  default when the payee has a single default; the import result shows how
+  many lines that categorized. Existing lines are never changed.
+- Deleting a category removes it from every payee. Changes have no history or
+  undo.
+
+Requires spend-manager-service with schema v4 (`spend-manager-db migrate`).
 
 ## Editing transactions
 
@@ -175,6 +203,7 @@ src/
       bulk/        lineSelection.ts (selection rules), useLineSelection.ts, useBulkApply.ts, BulkBar
       tags/        TagList (read mode), TagEditor (edit mode)
     catalog/       Categories & Tags page, tables, dialogs, catalogRules.ts
+    payees/        Payees page, table, add/edit dialog, initialize panel, payeeRules.ts
     reports/       spending and matrix pages, period controls, drillDown.ts, reportCsv.ts
     import/        page, snapshot list, confirmation dialog, result
   lib/        money.ts, csv.ts, dates.ts

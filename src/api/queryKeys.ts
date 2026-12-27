@@ -1,6 +1,6 @@
 // TanStack Query keys (NFR Design §3.3). Everything except `health` is
 // refreshed after an import; edits refresh transactions, reports,
-// categories and tags (`invalidateAfterEdit`).
+// categories, tags and payee defaults (`invalidateAfterEdit`).
 export const queryKeys = {
   health: ['health'] as const,
   dbHealth: ['dbHealth'] as const,
@@ -8,6 +8,11 @@ export const queryKeys = {
   categories: ['categories'] as const,
   tags: ['tags'] as const,
   snapshots: ['snapshots'] as const,
+  // Payee defaults (payee-default-categories unit 2 FD §1): the preview
+  // shares the root so refreshing the list refreshes it too.
+  payeeDefaults: ['payeeDefaults'] as const,
+  payeeInitPreview: ['payeeDefaults', 'preview'] as const,
+  payeeKey: (payee: string) => ['payeeKey', payee] as const,
   transactions: (search: string) => ['transactions', search] as const,
   spending: (period: SpendingQuery) =>
     'range' in period
