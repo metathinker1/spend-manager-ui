@@ -1,7 +1,14 @@
 import { Anchor, Box, Button, Loader, Stack, Text, Title } from '@mantine/core';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useBlocker, useSearchParams } from 'react-router';
-import { useAccounts, useCategories, usePayees, useTags, useTransactions } from '../../api/hooks';
+import {
+  useAccounts,
+  useCategories,
+  usePayeeBulk,
+  usePayees,
+  useTags,
+  useTransactions,
+} from '../../api/hooks';
 import { QueryErrorPanel } from '../../app/QueryErrorPanel';
 import type { TransactionRow } from '../../api/client';
 import { BulkBar } from './bulk/BulkBar';
@@ -19,6 +26,7 @@ import {
   type TransactionFilter,
 } from './filterUrl';
 import { Pager } from './Pager';
+import { PayeeBulkPanel } from './payee/PayeeBulkPanel';
 import { TransactionFilters } from './TransactionFilters';
 import { TransactionTable } from './TransactionTable';
 
@@ -39,6 +47,7 @@ export function TransactionsPage() {
   const categories = useCategories();
   const tags = useTags();
   const payees = usePayees();
+  const payeeBulk = usePayeeBulk(filter);
   const page = transactions.data;
   const items = page?.items ?? NO_ITEMS;
 
@@ -66,6 +75,14 @@ export function TransactionsPage() {
         setSearchParams(serializeFilter(next), options);
       }),
     [confirmLeave, cancel, clearBulk, setSearchParams],
+  );
+  const leaveRowEdit = useCallback(
+    (proceed: () => void) =>
+      confirmLeave(() => {
+        cancel();
+        proceed();
+      }),
+    [confirmLeave, cancel],
   );
   const editing = rowEdit.state.status !== 'closed';
   const tableSelection = useMemo(() => ({ ...selection, disabled: editing }), [selection, editing]);
@@ -100,6 +117,15 @@ export function TransactionsPage() {
       ) : (
         <>
           <FilterSummary page={page} filter={filter} />
+          {filter.payeeKeys.length === 1 && (
+            <PayeeBulkPanel
+              filter={filter}
+              bulk={payeeBulk}
+              categories={categories.data ?? []}
+              confirmLeave={leaveRowEdit}
+              undo={undo}
+            />
+          )}
           {selection.selected.size > 0 && !editing && (
             <BulkBar
               count={selection.selected.size}
