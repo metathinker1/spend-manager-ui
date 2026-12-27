@@ -10,7 +10,7 @@ import {
   useTransactions,
 } from '../../api/hooks';
 import { QueryErrorPanel } from '../../app/QueryErrorPanel';
-import type { TransactionRow } from '../../api/client';
+import type { Category, TransactionRow } from '../../api/client';
 import { BulkBar } from './bulk/BulkBar';
 import { useBulkApply } from './bulk/useBulkApply';
 import { useLineSelection } from './bulk/useLineSelection';
@@ -26,11 +26,14 @@ import {
   type TransactionFilter,
 } from './filterUrl';
 import { Pager } from './Pager';
+import { DiscardDraftsModal } from './payee/DiscardDraftsModal';
 import { PayeeBulkPanel } from './payee/PayeeBulkPanel';
+import { useSplitRun } from './payee/useSplitRun';
 import { TransactionFilters } from './TransactionFilters';
 import { TransactionTable } from './TransactionTable';
 
 const NO_ITEMS: TransactionRow[] = [];
+const NO_CATEGORIES: Category[] = [];
 
 /**
  * The transaction list; the URL holds the filter (FR-L7). Rows are edited in
@@ -67,34 +70,70 @@ export function TransactionsPage() {
     clearSelection();
     dismissBulkMessage();
   }, [clearSelection, dismissBulkMessage]);
+  const goToPage = useCallback(
+    (next: number) => setSearchParams(serializeFilter({ ...filter, page: next })),
+    [filter, setSearchParams],
+  );
+  const run = useSplitRun({
+    filter,
+    info: payeeBulk.data,
+    items: transactions.isPlaceholderData ? NO_ITEMS : items,
+    categories: categories.data ?? NO_CATEGORIES,
+    goToPage,
+    undo,
+  });
+  const { active: running, guard, stop: stopRun, openPage, hasUnsaved } = run;
   const setFilter = useCallback(
-    (next: TransactionFilter, options?: { replace?: boolean }) =>
+    (next: TransactionFilter, options?: { replace?: boolean }) => {
+      if (running) {
+        guard(() => {
+          // L2: a page change keeps the split workflow open, any other change ends it.
+          const samePayees =
+            serializeFilter(next, { withPage: false }).toString() ===
+            serializeFilter(filter, { withPage: false }).toString();
+          if (samePayees) openPage(next.page);
+          else stopRun();
+          setSearchParams(serializeFilter(next), options);
+        });
+        return;
+      }
       confirmLeave(() => {
         cancel();
         clearBulk();
         setSearchParams(serializeFilter(next), options);
-      }),
-    [confirmLeave, cancel, clearBulk, setSearchParams],
+      });
+    },
+    [running, guard, openPage, stopRun, filter, confirmLeave, cancel, clearBulk, setSearchParams],
   );
   const leaveRowEdit = useCallback(
     (proceed: () => void) =>
       confirmLeave(() => {
         cancel();
+        clearBulk();
         proceed();
       }),
-    [confirmLeave, cancel],
+    [confirmLeave, cancel, clearBulk],
   );
   const editing = rowEdit.state.status !== 'closed';
-  const tableSelection = useMemo(() => ({ ...selection, disabled: editing }), [selection, editing]);
+  const tableSelection = useMemo(
+    () => ({ ...selection, disabled: editing || running }),
+    [selection, editing, running],
+  );
 
   // Leaving for another screen with unsaved changes asks first.
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      rowEdit.isDirty && currentLocation.pathname !== nextLocation.pathname,
+      (rowEdit.isDirty && currentLocation.pathname !== nextLocation.pathname) ||
+      // Entered amounts are also lost by Back and Forward within this page (L1).
+      (hasUnsaved() &&
+        currentLocation.pathname + currentLocation.search !==
+          nextLocation.pathname + nextLocation.search),
   );
   useEffect(() => {
-    if (blocker.state === 'blocked') confirmLeave(blocker.proceed, blocker.reset);
-  }, [blocker, confirmLeave]);
+    if (blocker.state !== 'blocked') return;
+    if (hasUnsaved()) guard(blocker.proceed, blocker.reset);
+    else confirmLeave(blocker.proceed, blocker.reset);
+  }, [blocker, confirmLeave, guard, hasUnsaved]);
 
   return (
     <Stack gap="md">
@@ -121,7 +160,8 @@ export function TransactionsPage() {
             <PayeeBulkPanel
               filter={filter}
               bulk={payeeBulk}
-              categories={categories.data ?? []}
+              categories={categories.data ?? NO_CATEGORIES}
+              run={run}
               confirmLeave={leaveRowEdit}
               undo={undo}
             />
@@ -164,9 +204,10 @@ export function TransactionsPage() {
                 items={page.items}
                 autoExpand={hasCategoryCondition(filter)}
                 rowEdit={rowEdit}
-                categories={categories.data ?? []}
+                categories={categories.data ?? NO_CATEGORIES}
                 tags={tags.data}
                 selection={tableSelection}
+                splitRun={run}
               />
             </Box>
           )}
@@ -185,6 +226,11 @@ export function TransactionsPage() {
         onSave={() => void rowEdit.leaveActions.save()}
         onDiscard={rowEdit.leaveActions.discard}
         onKeepEditing={rowEdit.leaveActions.keepEditing}
+      />
+      <DiscardDraftsModal
+        request={run.discard}
+        onDiscard={run.discardActions.discard}
+        onKeep={run.discardActions.keep}
       />
     </Stack>
   );

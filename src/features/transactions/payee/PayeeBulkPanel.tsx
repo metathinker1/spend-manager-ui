@@ -5,18 +5,21 @@ import { ApiError, type Category, type PayeeBulkInfo } from '../../../api/client
 import type { TransactionFilter } from '../filterUrl';
 import classes from './PayeeBulkPanel.module.css';
 import { PayeeCategoryForm } from './PayeeCategoryForm';
+import { SplitRunBar } from './SplitRunBar';
+import type { SplitRun } from './useSplitRun';
 import { transactionsText } from './usePayeeCategorize';
 
 interface Props {
   filter: TransactionFilter;
   bulk: UseQueryResult<PayeeBulkInfo>;
   categories: Category[];
+  run: SplitRun;
   confirmLeave: (proceed: () => void) => void;
   undo: (changeSetId: number) => Promise<void>;
 }
 
 /** The bulk update of the one chosen payee (bulk-categorize-by-payee unit 2 FD §2). */
-export function PayeeBulkPanel({ filter, bulk, categories, confirmLeave, undo }: Props) {
+export function PayeeBulkPanel({ filter, bulk, categories, run, confirmLeave, undo }: Props) {
   const info = bulk.data;
   return (
     <Stack
@@ -27,7 +30,7 @@ export function PayeeBulkPanel({ filter, bulk, categories, confirmLeave, undo }:
       data-testid="payee-panel"
     >
       {info ? (
-        <Content {...{ filter, info, categories, confirmLeave, undo }} />
+        <Content {...{ filter, info, categories, run, confirmLeave, undo }} />
       ) : bulk.isError ? (
         <Group gap="sm">
           <Text size="sm" c="red">
@@ -48,11 +51,12 @@ function Content({
   filter,
   info,
   categories,
+  run,
   confirmLeave,
   undo,
 }: Omit<Props, 'bulk'> & { info: PayeeBulkInfo }) {
   const count = info.covered.length;
-  if (count === 0) {
+  if (count === 0 && !run.active) {
     const hidden = filter.categoryIds.length > 0 && !filter.uncategorized;
     return (
       <Text size="sm" data-testid="payee-count">
@@ -67,7 +71,9 @@ function Content({
         <b>{info.display_name}</b> · {transactionsText(count)} without a category{' '}
         {count === 1 ? 'matches' : 'match'}
       </Text>
-      {info.kind === 'single_category' ? (
+      {run.active ? (
+        <SplitRunBar {...{ info, run, categories, confirmLeave }} />
+      ) : info.kind === 'single_category' ? (
         <PayeeCategoryForm
           key={`${info.payee_key}:${info.default_category_ids.join()}`}
           {...{ filter, info, categories, confirmLeave, undo }}
@@ -79,7 +85,9 @@ function Content({
           </Anchor>{' '}
           to prefill splits.
         </Text>
-      ) : null}
+      ) : (
+        <SplitRunBar {...{ info, run, categories, confirmLeave }} />
+      )}
     </>
   );
 }

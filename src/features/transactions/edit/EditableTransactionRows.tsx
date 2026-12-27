@@ -10,7 +10,7 @@ import {
   TextInput,
   VisuallyHidden,
 } from '@mantine/core';
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { Category, TagRef } from '../../../api/client';
 import { formatDate } from '../../../lib/dates';
 import { formatCents } from '../../../lib/money';
@@ -24,6 +24,7 @@ import classes from './EditableTransactionRows.module.css';
 import {
   changedFields,
   type DraftAction,
+  type DraftValidation,
   focusId,
   isRefundLine,
   remainingCents,
@@ -44,6 +45,18 @@ interface Creating {
   seq: number;
 }
 
+/** Replaces the row's own validation, keys and buttons (payee split workflow). */
+export interface RowWorkflow {
+  validation: DraftValidation;
+  /** Buttons at the end of the actions row. */
+  actions: ReactNode;
+  /** Enter in the field with this `data-focus-id`. */
+  onEnter: (focusId: string | undefined) => void;
+  /** Ctrl/⌘+Enter anywhere. */
+  onSubmit: () => void;
+  onEscape: () => void;
+}
+
 interface Props {
   state: OpenState;
   categories: Category[];
@@ -61,10 +74,12 @@ interface Props {
   onSubmit?: () => void;
   onCancel: () => void;
   onReload: () => void;
+  workflow?: RowWorkflow;
 }
 
 const COLUMNS = 8;
 const NO_TAGS: readonly TagRef[] = [];
+const NOTHING_CHANGED: ReadonlySet<string> = new Set();
 
 /** The empty checkbox cell; bulk selection is off while a row is edited (B-UI8). */
 function Leading({ show }: { show: boolean }) {
@@ -99,6 +114,7 @@ export function EditableTransactionRows({
   onSubmit,
   onCancel,
   onReload,
+  workflow,
 }: Props) {
   const { row, draft } = state;
   const parentRef = useRef<HTMLTableRowElement>(null);
@@ -113,8 +129,18 @@ export function EditableTransactionRows({
       seq: (current?.seq ?? 0) + 1,
     }));
 
-  const validation = useMemo(() => validateDraft(draft, row), [draft, row]);
-  const changed = useMemo(() => changedFields(draft, row), [draft, row]);
+  const ownValidation = useMemo(
+    () => (workflow ? undefined : validateDraft(draft, row)),
+    [workflow, draft, row],
+  );
+  const validation = workflow?.validation ?? ownValidation!;
+  // Every prefilled split is new, so marking changes would mark all of them.
+  const changed = useMemo(
+    () => (workflow ? NOTHING_CHANGED : changedFields(draft, row)),
+    [workflow, draft, row],
+  );
+  // Several rows can be open in the workflow: split labels name their row too.
+  const ofRow = workflow ? ` for ${label}` : '';
   const remaining = draft.isSplit ? remainingCents(draft, row) : 0;
   const error = state.status === 'conflict' ? undefined : state.error;
   const highlightedSplit = splitErrorIndex(error);
@@ -130,7 +156,9 @@ export function EditableTransactionRows({
     const target = state.focus?.target;
     if (!target || target.field === 'editButton') return;
     const body = parentRef.current?.parentElement;
-    const element = body?.querySelector<HTMLElement>(`[data-focus-id="${focusId(target)}"]`);
+    const element = body?.querySelector<HTMLElement>(
+      `[data-edit-row="${row.id}"] [data-focus-id="${focusId(target)}"]`,
+    );
     element?.focus();
     // Only a new request moves focus, not every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -140,24 +168,27 @@ export function EditableTransactionRows({
     if (event.key === 'Escape') {
       if (isOpenCombobox(event.target)) return;
       event.preventDefault();
-      onCancel();
+      if (workflow) workflow.onEscape();
+      else onCancel();
     } else if (event.key === 'Enter') {
       if (event.ctrlKey || event.metaKey) {
         // Ctrl/⌘+Enter saves from anywhere, also from Tags and an open list:
         // the input has already taken the tag or option (unit 4 FD §3).
         event.preventDefault();
-        if (onSubmit) onSubmit();
+        if (workflow) workflow.onSubmit();
+        else if (onSubmit) onSubmit();
         else if (canSave) onSave();
       } else if (isTextInput(event.target)) {
         event.preventDefault();
-        if (canSave) onSave();
+        if (workflow) workflow.onEnter((event.target as HTMLElement).dataset.focusId);
+        else if (canSave) onSave();
       }
       // Plain Enter in Tags adds a tag; in a list it picks an option.
     }
   };
 
   const fieldError = (field: string, text: string) =>
-    text.trim() && validation.fields[field] ? validation.fields[field] : undefined;
+    (text.trim() || workflow) && validation.fields[field] ? validation.fields[field] : undefined;
 
   return (
     <>
@@ -166,6 +197,7 @@ export function EditableTransactionRows({
         className={classes.editing}
         data-testid={`transaction-row-${row.id}`}
         data-editing="true"
+        data-edit-row={row.id}
         onKeyDown={onKeyDown}
       >
         <Leading show={leadingCell} />
@@ -248,6 +280,7 @@ export function EditableTransactionRows({
               key={split.key}
               className={rowClass}
               data-testid={`row-edit-split-${n}`}
+              data-edit-row={row.id}
               data-error={highlightedSplit === index || undefined}
               onKeyDown={onKeyDown}
             >
@@ -269,7 +302,7 @@ export function EditableTransactionRows({
               </Table.Td>
               <Table.Td>
                 <CategorySelect
-                  label={`Category of split ${n}`}
+                  label={`Category of split ${n}${ofRow}`}
                   data-testid={`row-edit-split-${n}-category`}
                   data-focus-id={`splitCategory:${split.key}`}
                   value={split.categoryId}
@@ -284,7 +317,7 @@ export function EditableTransactionRows({
               <Table.Td>
                 <TextInput
                   size="xs"
-                  aria-label={`Memo of split ${n}`}
+                  aria-label={`Memo of split ${n}${ofRow}`}
                   data-testid={`row-edit-split-${n}-memo`}
                   data-focus-id={`splitMemo:${split.key}`}
                   value={split.memo}
@@ -301,7 +334,7 @@ export function EditableTransactionRows({
               </Table.Td>
               <Table.Td>
                 <TagEditor
-                  label={`Tags of split ${n}`}
+                  label={`Tags of split ${n}${ofRow}`}
                   data-testid={`row-edit-split-${n}-tags`}
                   data-focus-id={`splitTags:${split.key}`}
                   value={split.tagNames}
@@ -314,7 +347,7 @@ export function EditableTransactionRows({
               <Table.Td>
                 <Group gap={4} wrap="nowrap" justify="flex-end">
                   <AmountInput
-                    label={`Amount of split ${n}`}
+                    label={`Amount of split ${n}${ofRow}`}
                     data-testid={`row-edit-split-${n}-amount`}
                     data-focus-id={`splitAmount:${split.key}`}
                     value={split.amountText}
@@ -327,7 +360,7 @@ export function EditableTransactionRows({
                   <ActionIcon
                     variant="subtle"
                     color="gray"
-                    aria-label={`Delete split ${n}`}
+                    aria-label={`Delete split ${n}${ofRow}`}
                     data-testid={`row-edit-split-${n}-delete`}
                     disabled={locked || draft.splits.length <= 1}
                     onClick={() => onChange({ type: 'deleteSplit', key: split.key })}
@@ -340,7 +373,12 @@ export function EditableTransactionRows({
           );
         })}
 
-      <Table.Tr className={classes.actions} data-testid="row-edit-actions" onKeyDown={onKeyDown}>
+      <Table.Tr
+        className={classes.actions}
+        data-testid="row-edit-actions"
+        data-edit-row={row.id}
+        onKeyDown={onKeyDown}
+      >
         <Leading show={leadingCell} />
         <Table.Td colSpan={COLUMNS}>
           <Group justify="space-between" wrap="wrap" gap="xs">
@@ -388,29 +426,35 @@ export function EditableTransactionRows({
               >
                 {message}
               </Text>
-              <Button
-                size="compact-sm"
-                variant="default"
-                data-testid="row-edit-cancel"
-                disabled={busy}
-                onClick={onCancel}
-              >
-                Cancel
-              </Button>
-              {state.status === 'conflict' ? (
-                <Button size="compact-sm" data-testid="row-edit-reload" onClick={onReload}>
-                  Reload
-                </Button>
+              {workflow ? (
+                workflow.actions
               ) : (
-                <Button
-                  size="compact-sm"
-                  data-testid="row-edit-save"
-                  loading={busy}
-                  disabled={!canSave && !busy}
-                  onClick={onSave}
-                >
-                  Save
-                </Button>
+                <>
+                  <Button
+                    size="compact-sm"
+                    variant="default"
+                    data-testid="row-edit-cancel"
+                    disabled={busy}
+                    onClick={onCancel}
+                  >
+                    Cancel
+                  </Button>
+                  {state.status === 'conflict' ? (
+                    <Button size="compact-sm" data-testid="row-edit-reload" onClick={onReload}>
+                      Reload
+                    </Button>
+                  ) : (
+                    <Button
+                      size="compact-sm"
+                      data-testid="row-edit-save"
+                      loading={busy}
+                      disabled={!canSave && !busy}
+                      onClick={onSave}
+                    >
+                      Save
+                    </Button>
+                  )}
+                </>
               )}
             </Group>
           </Group>
