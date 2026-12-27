@@ -482,6 +482,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/payees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Payees
+         * @description The payees found in transactions, grouped by normalized key, by name.
+         */
+        get: operations["get_payees_api_payees_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payee-bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Payee Bulk
+         * @description Which bulk update the payee gets, and the transactions it covers.
+         *
+         *     The filter must name exactly one ``payee_key``.
+         */
+        get: operations["get_payee_bulk_api_payee_bulk_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payee-bulk/categorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Categorize Payee
+         * @description Set one category on every covered transaction, on all pages, in one change.
+         */
+        post: operations["categorize_payee_api_payee_bulk_categorize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payee-bulk/save-transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Transactions
+         * @description Categorize or split several uncategorized transactions in one change.
+         */
+        post: operations["save_transactions_api_payee_bulk_save_transactions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backups": {
         parameters: {
             query?: never;
@@ -565,6 +647,24 @@ export interface components {
             /** Updated Lines */
             updated_lines: number;
         };
+        /** BulkSave */
+        BulkSave: {
+            /** Items */
+            items: components["schemas"]["BulkSaveItem"][];
+        };
+        /** BulkSaveItem */
+        BulkSaveItem: {
+            /** Transaction Id */
+            transaction_id: number;
+            edit: components["schemas"]["TransactionEdit"];
+        };
+        /** BulkSaveResult */
+        BulkSaveResult: {
+            /** Change Set Id */
+            change_set_id: number;
+            /** Transactions */
+            transactions: components["schemas"]["TransactionRow"][];
+        };
         /** Category */
         Category: {
             /** Id */
@@ -617,6 +717,16 @@ export interface components {
             name?: string | null;
             /** Is Hidden */
             is_hidden?: boolean | null;
+        };
+        /** CoveredTransaction */
+        CoveredTransaction: {
+            /** Transaction Id */
+            transaction_id: number;
+            /**
+             * Position
+             * @description 0-based place in the whole filtered list.
+             */
+            position: number;
         };
         /** DatabaseHealthResponse */
         DatabaseHealthResponse: {
@@ -728,6 +838,54 @@ export interface components {
              */
             skipped: number;
         };
+        /**
+         * LineFilterParams
+         * @description Which lines match (BR-1); used as-is by the CSV export.
+         */
+        LineFilterParams: {
+            /**
+             * Date From
+             * @description Inclusive start date.
+             */
+            date_from?: string | null;
+            /**
+             * Date To
+             * @description Inclusive end date.
+             */
+            date_to?: string | null;
+            /**
+             * Account Id
+             * @description Any of these accounts.
+             */
+            account_id?: number[];
+            /**
+             * Category Id
+             * @description Any of these categories (split lines use the split's category).
+             */
+            category_id?: number[];
+            /**
+             * Payee Key
+             * @description Any of these payees, by normalized key (see GET /api/payees).
+             */
+            payee_key?: string[];
+            /**
+             * Uncategorized
+             * @description Also match lines with no category.
+             * @default false
+             */
+            uncategorized: boolean;
+            /**
+             * Include Transfers
+             * @description Include lines in the category named 'Transfer'.
+             * @default false
+             */
+            include_transfers: boolean;
+            /**
+             * Q
+             * @description Case-insensitive text in payee, transaction memo or split memo (trimmed, at most 100 characters).
+             */
+            q?: string | null;
+        };
         /** MatrixRow */
         MatrixRow: {
             /**
@@ -777,6 +935,80 @@ export interface components {
              * @description New lines categorized by their payee's single default category.
              */
             payee_defaults_applied: number;
+        };
+        /** PayeeBulkCategorize */
+        PayeeBulkCategorize: {
+            /** @description Must name exactly one payee_key. */
+            filter: components["schemas"]["LineFilterParams"];
+            /** Category Id */
+            category_id: number;
+            /** Covered Token */
+            covered_token: string;
+            /**
+             * Save As Default
+             * @description Also make the category the payee's only default.
+             * @default false
+             */
+            save_as_default: boolean;
+        };
+        /** PayeeBulkCategorizeResult */
+        PayeeBulkCategorizeResult: {
+            /** Change Set Id */
+            change_set_id: number;
+            /** Updated Transactions */
+            updated_transactions: number;
+            /** Default Saved */
+            default_saved: boolean;
+        };
+        /** PayeeBulkInfo */
+        PayeeBulkInfo: {
+            /** Payee Key */
+            payee_key: string;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Kind
+             * @description split: at least 10% of the payee's transactions are split.
+             * @enum {string}
+             */
+            kind: "single_category" | "split";
+            /**
+             * Transaction Count
+             * @description All of the payee's transactions, unfiltered.
+             */
+            transaction_count: number;
+            /**
+             * Split Transaction Count
+             * @description The split ones among them.
+             */
+            split_transaction_count: number;
+            /**
+             * Default Category Ids
+             * @description Ascending; empty without defaults.
+             */
+            default_category_ids: number[];
+            /**
+             * Covered
+             * @description Uncategorized, non-split transactions matching the filter, in list order.
+             */
+            covered: components["schemas"]["CoveredTransaction"][];
+            /**
+             * Covered Token
+             * @description Send back when categorizing; changes with `covered`.
+             */
+            covered_token: string;
+        };
+        /** PayeeChoice */
+        PayeeChoice: {
+            /**
+             * Payee Key
+             * @description Value for the payee_key filter.
+             */
+            payee_key: string;
+            /** Display Name */
+            display_name: string;
+            /** Transaction Count */
+            transaction_count: number;
         };
         /** PayeeDefault */
         PayeeDefault: {
@@ -1347,6 +1579,8 @@ export interface operations {
                 account_id?: number[];
                 /** @description Any of these categories (split lines use the split's category). */
                 category_id?: number[];
+                /** @description Any of these payees, by normalized key (see GET /api/payees). */
+                payee_key?: string[];
                 /** @description Also match lines with no category. */
                 uncategorized?: boolean;
                 /** @description Include lines in the category named 'Transfer'. */
@@ -1393,6 +1627,8 @@ export interface operations {
                 account_id?: number[];
                 /** @description Any of these categories (split lines use the split's category). */
                 category_id?: number[];
+                /** @description Any of these payees, by normalized key (see GET /api/payees). */
+                payee_key?: string[];
                 /** @description Also match lines with no category. */
                 uncategorized?: boolean;
                 /** @description Include lines in the category named 'Transfer'. */
@@ -2201,6 +2437,187 @@ export interface operations {
             };
             /** @description Unknown payee default. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_payees_api_payees_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayeeChoice"][];
+                };
+            };
+        };
+    };
+    get_payee_bulk_api_payee_bulk_get: {
+        parameters: {
+            query?: {
+                /** @description Inclusive start date. */
+                date_from?: string | null;
+                /** @description Inclusive end date. */
+                date_to?: string | null;
+                /** @description Any of these accounts. */
+                account_id?: number[];
+                /** @description Any of these categories (split lines use the split's category). */
+                category_id?: number[];
+                /** @description Any of these payees, by normalized key (see GET /api/payees). */
+                payee_key?: string[];
+                /** @description Also match lines with no category. */
+                uncategorized?: boolean;
+                /** @description Include lines in the category named 'Transfer'. */
+                include_transfers?: boolean;
+                /** @description Case-insensitive text in payee, transaction memo or split memo (trimmed, at most 100 characters). */
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayeeBulkInfo"];
+                };
+            };
+            /** @description Unknown payee or transaction. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    categorize_payee_api_payee_bulk_categorize_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayeeBulkCategorize"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayeeBulkCategorizeResult"];
+                };
+            };
+            /** @description A business rule is broken; nothing was saved. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown payee or transaction. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The transactions changed since they were read; nothing was saved. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_transactions_api_payee_bulk_save_transactions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkSaveResult"];
+                };
+            };
+            /** @description A business rule is broken; nothing was saved. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown payee or transaction. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The transactions changed since they were read; nothing was saved. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

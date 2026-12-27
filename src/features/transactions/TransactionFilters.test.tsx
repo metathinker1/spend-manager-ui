@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
-import { accounts, categories, DINING, TRANSFER } from '../../test/fixtures';
+import { accounts, categories, DINING, payees, TRANSFER } from '../../test/fixtures';
 import { renderWithProviders } from '../../test/render';
 import { categoryOptions } from './categoryOptions';
 import { EMPTY_FILTER, type TransactionFilter } from './filterUrl';
@@ -16,6 +16,7 @@ function Harness({ initial = EMPTY_FILTER }: { initial?: TransactionFilter }) {
         filter={filter}
         accounts={accounts}
         categories={categories}
+        payees={payees}
         onChange={(next, options) => {
           changes.push({ filter: next, replace: options?.replace });
           setFilter(next);
@@ -83,6 +84,29 @@ describe('TransactionFilters', () => {
     await user.click(screen.getByRole('option', { name: 'Card' }));
 
     expect(current().accountIds).toEqual([2]);
+  });
+
+  it('filters by payee, several at a time', async () => {
+    const { user } = renderWithProviders(<Harness initial={{ ...EMPTY_FILTER, page: 2 }} />);
+
+    await user.type(selectInput('Payees'), 'cost');
+    expect(screen.queryByRole('option', { name: 'Safeway' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: 'COSTCO' }));
+    await user.clear(selectInput('Payees'));
+    await user.click(screen.getByRole('option', { name: 'Safeway' }));
+
+    expect(current()).toMatchObject({ payeeKeys: ['costco', 'safeway'], page: 1 });
+  });
+
+  it('shows a payee key it does not know, so it can be removed (F3)', async () => {
+    const { user } = renderWithProviders(
+      <Harness initial={{ ...EMPTY_FILTER, payeeKeys: ['long gone'] }} />,
+    );
+    expect(screen.getAllByText('long gone')[0]).toBeInTheDocument();
+
+    await user.type(selectInput('Payees'), '{Backspace}');
+
+    expect(current().payeeKeys).toEqual([]);
   });
 
   it('applies search text after a pause, replacing the history entry', async () => {

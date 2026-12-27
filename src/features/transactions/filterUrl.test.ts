@@ -19,6 +19,7 @@ const FULL: TransactionFilter = {
   dateTo: '2026-08-31',
   accountIds: [2, 4],
   categoryIds: [12],
+  payeeKeys: ['corner store', 'costco'],
   uncategorized: true,
   includeTransfers: true,
   q: 'costco',
@@ -30,6 +31,7 @@ describe('parseFilter', () => {
     expect(
       parse(
         'date_from=2026-08-01&date_to=2026-08-31&account_id=4&account_id=2&category_id=12' +
+          '&payee_key=costco&payee_key=corner+store' +
           '&uncategorized=true&include_transfers=true&q=costco&page=3',
       ),
     ).toEqual(FULL);
@@ -55,6 +57,15 @@ describe('parseFilter', () => {
   it('drops non-numeric ids, removes duplicates and sorts', () => {
     expect(parse('account_id=x&account_id=3&account_id=1&account_id=3').accountIds).toEqual([1, 3]);
     expect(parse('category_id=-1&category_id=1.5&category_id=7').categoryIds).toEqual([7]);
+  });
+
+  it('cleans payee keys (F1)', () => {
+    const long = 'x'.repeat(201);
+    expect(
+      parse(`payee_key=+b+&payee_key=a&payee_key=b&payee_key=&payee_key=${long}`).payeeKeys,
+    ).toEqual(['a', 'b']);
+    const many = Array.from({ length: 120 }, (_, i) => `payee_key=p${i}`).join('&');
+    expect(parse(many).payeeKeys).toHaveLength(100);
   });
 
   it.each(['page=0', 'page=-2', 'page=abc', 'page=1.5'])('drops an invalid page: %s', (query) => {
@@ -104,6 +115,7 @@ describe('URLs and API parameters', () => {
       date_to: '2026-08-31',
       account_id: [2, 4],
       category_id: [12],
+      payee_key: ['corner store', 'costco'],
       uncategorized: true,
       include_transfers: true,
       q: 'costco',
@@ -120,7 +132,7 @@ describe('URLs and API parameters', () => {
     );
     expect(exportCsvUrl(FULL)).toBe(
       '/api/transactions/export.csv?date_from=2026-08-01&date_to=2026-08-31&account_id=2' +
-        '&account_id=4&category_id=12&uncategorized=true&include_transfers=true&q=costco',
+        '&account_id=4&category_id=12&payee_key=corner+store&payee_key=costco&uncategorized=true&include_transfers=true&q=costco',
     );
     expect(exportCsvUrl(EMPTY_FILTER)).toBe('/api/transactions/export.csv');
   });

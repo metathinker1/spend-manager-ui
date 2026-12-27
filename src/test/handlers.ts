@@ -6,7 +6,9 @@ import {
   importResponse,
   initializePreview,
   matrixLast12,
+  payeeBulkInfo,
   payeeDefaults,
+  payees,
   saveResult,
   snapshots,
   spendingYear,
@@ -36,6 +38,8 @@ export const handlers = [
   http.get('*/api/moneywell-snapshots', () => HttpResponse.json(snapshots)),
   http.post('*/imports/moneywell-store', () => HttpResponse.json(importResponse, { status: 201 })),
   http.get('*/api/tags', () => HttpResponse.json(allTags)),
+  http.get('*/api/payees', () => HttpResponse.json(payees)),
+  http.get('*/api/payee-bulk', () => HttpResponse.json(payeeBulkInfo())),
   http.get('*/api/payee-defaults', () => HttpResponse.json(payeeDefaults)),
   http.get('*/api/payee-defaults/key', ({ request }) => {
     const payee = new URL(request.url).searchParams.get('payee') ?? '';
