@@ -13,14 +13,14 @@ release, `2026-11-03-transactions-inline-edit` for editing).
 
 ## Screens
 
-| Route               | Screen                                                                                                                                                                                                                                               |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/transactions`     | Transaction list: one row per transaction, expandable splits, filters (period, accounts, categories incl. Uncategorized, show transfers, search), matching-line summary, paging, CSV export. Filters live in the URL, so any view can be bookmarked. |
-| `/reports/spending` | Spending by category for a month, a year or all history (`?range=all`): monthly line chart, table, bar chart, CSV.                                                                                                                                   |
-| `/reports/matrix`   | Category by month for a calendar year or the last 12 months: table, stacked chart, CSV.                                                                                                                                                              |
-| `/categories`       | Categories & Tags: create, rename, hide/unhide and delete categories; rename and delete tags. `?tab=tags` opens the Tags tab.                                                                                                                        |
-| `/payees`           | Payees: default categories per payee — initialize them from your transactions, add a payee, edit or delete its defaults. Search and kind filter live in the URL (`?q=&kind=`).                                                                       |
-| `/import`           | Pick a MoneyWell snapshot, confirm (the dialog names the environment), see counts, warnings, backup status and how many lines payee defaults categorized.                                                                                            |
+| Route               | Screen                                                                                                                                                                                                                                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/transactions`     | Transaction list: one row per transaction, expandable splits, filters (period, accounts, categories incl. Uncategorized, payees, show transfers, search), bulk update of one payee, matching-line summary, paging, CSV export. Filters live in the URL, so any view can be bookmarked. |
+| `/reports/spending` | Spending by category for a month, a year or all history (`?range=all`): monthly line chart, table, bar chart, CSV.                                                                                                                                                                     |
+| `/reports/matrix`   | Category by month for a calendar year or the last 12 months: table, stacked chart, CSV.                                                                                                                                                                                                |
+| `/categories`       | Categories & Tags: create, rename, hide/unhide and delete categories; rename and delete tags. `?tab=tags` opens the Tags tab.                                                                                                                                                          |
+| `/payees`           | Payees: default categories per payee — initialize them from your transactions, add a payee, edit or delete its defaults. Search and kind filter live in the URL (`?q=&kind=`).                                                                                                         |
+| `/import`           | Pick a MoneyWell snapshot, confirm (the dialog names the environment), see counts, warnings, backup status and how many lines payee defaults categorized.                                                                                                                              |
 
 **Spending line chart:** click a row of the Spending table (or press Enter on
 its category name) to chart that category month by month; click it again, or
@@ -79,6 +79,35 @@ service owns this rule; the Add payee dialog shows the result as you type
   undo.
 
 Requires spend-manager-service with schema v4 (`spend-manager-db migrate`).
+
+## Updating one payee in bulk
+
+The **Payees** filter groups payee texts the way the Payees page does. With
+exactly **one** payee chosen, a panel above the list updates its uncategorized
+transactions that match **all** current filters, on every page. Transactions
+that already have a category or splits are never changed. The service decides
+which update a payee gets: from 10% split transactions on, prefilled splits;
+otherwise one category for all.
+
+- **One category for all**: the field starts with the payee's only default
+  category. With several defaults it starts empty and lists them first. _Save
+  as this payee's default_ also stores the choice, replacing any other
+  defaults; Undo reverts the transactions but not the default. If the
+  transactions changed meanwhile, nothing is saved and the new count is shown.
+- **Prefilled splits**: _Open splits_ opens transactions with one split per
+  default category, by name, without amounts. Fill in the ones you need; the
+  others are dropped. If you use only one split, the transaction gets that
+  category instead (its memo and tags move to the transaction). A payee
+  without defaults needs them set on the Payees page first.
+  - **One at a time**: Save or Skip goes on to the next transaction, also on
+    another page.
+  - **Multi-transaction**: all of the page's transactions are open. _Save all_
+    saves those whose amounts add up, with one Undo; the others stay open.
+- **Keyboard**: Enter goes to the next amount. Once the amounts add up, it
+  saves (one at a time) or goes to the next transaction (Multi-transaction).
+  Ctrl/⌘+Enter saves, Escape closes.
+- While splits are open, other rows can't be edited or selected. Leaving with
+  entered amounts asks first.
 
 ## Editing transactions
 
@@ -201,6 +230,8 @@ src/
                    EditableTransactionRows, CategorySelect, AmountInput,
                    UnsavedChangesModal, undoNotification, useUndo.ts
       bulk/        lineSelection.ts (selection rules), useLineSelection.ts, useBulkApply.ts, BulkBar
+      payee/       PayeeBulkPanel, prefilledSplits.ts and splitQueue.ts (rules), useSplitRun.ts,
+                   usePayeeCategorize.ts, PrefilledRows, SplitRunBar, DiscardDraftsModal
       tags/        TagList (read mode), TagEditor (edit mode)
     catalog/       Categories & Tags page, tables, dialogs, catalogRules.ts
     payees/        Payees page, table, add/edit dialog, initialize panel, payeeRules.ts
