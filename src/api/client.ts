@@ -36,6 +36,12 @@ export type PayeeKey = Schemas['PayeeKey'];
 export type PayeeDefaultProposal = Schemas['PayeeDefaultProposal'];
 export type InitializePreview = Schemas['InitializePreview'];
 export type InitializeResult = Schemas['InitializeResult'];
+export type PayeeChoice = Schemas['PayeeChoice'];
+export type PayeeBulkInfo = Schemas['PayeeBulkInfo'];
+export type PayeeBulkCategorize = Schemas['PayeeBulkCategorize'];
+export type PayeeBulkCategorizeResult = Schemas['PayeeBulkCategorizeResult'];
+export type BulkSave = Schemas['BulkSave'];
+export type BulkSaveResult = Schemas['BulkSaveResult'];
 
 /**
  * A failed request: `status` 0 means the service could not be reached.

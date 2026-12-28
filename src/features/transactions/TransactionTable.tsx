@@ -13,6 +13,8 @@ import {
 import { EditableTransactionRows } from './edit/EditableTransactionRows';
 import { type FocusTarget, rowLabel } from './edit/rowDraft';
 import type { RowEdit } from './edit/useRowEdit';
+import { PrefilledRows } from './payee/PrefilledRows';
+import type { SplitRun } from './payee/useSplitRun';
 import { TagList } from './tags/TagList';
 import classes from './TransactionTable.module.css';
 
@@ -27,6 +29,8 @@ interface Props {
   tags?: readonly TagRef[];
   /** Line checkboxes for bulk categorize (unit 3); none without it. */
   selection?: TableSelection;
+  /** The payee split workflow; while it is active, other rows can't be edited. */
+  splitRun?: SplitRun;
 }
 
 export interface TableSelection {
@@ -241,7 +245,9 @@ export function TransactionTable({
   categories = [],
   tags = NO_TAGS,
   selection,
+  splitRun,
 }: Props) {
+  const run = splitRun?.active ? splitRun : undefined;
   // Ids the user toggled away from the default (expanded when autoExpand).
   const [toggled, setToggled] = useState<ReadonlySet<number>>(new Set());
   const toggle = useCallback(
@@ -307,8 +313,29 @@ export function TransactionTable({
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody ref={bodyRef}>
-          {items.map((item) =>
-            rowEdit && state && state.status !== 'closed' && state.row.id === item.id ? (
+          {items.map((item) => {
+            const open = run?.open.find((o) => o.row.id === item.id);
+            if (run && open) {
+              return (
+                <PrefilledRows
+                  key={item.id}
+                  {...open}
+                  many={run.many}
+                  saving={run.saving}
+                  categories={categories}
+                  tags={tags}
+                  leadingCell={selection !== undefined}
+                  change={run.change}
+                  saveOne={run.saveOne}
+                  skip={run.skip}
+                  reload={run.reload}
+                  enter={run.enter}
+                  submit={run.submit}
+                  close={run.close}
+                />
+              );
+            }
+            return rowEdit && state && state.status !== 'closed' && state.row.id === item.id ? (
               <EditableTransactionRows
                 key={item.id}
                 state={state}
@@ -328,11 +355,11 @@ export function TransactionTable({
                 item={item}
                 expanded={isExpanded(item)}
                 onToggle={toggle}
-                onEdit={rowEdit?.start}
+                onEdit={run ? undefined : rowEdit?.start}
                 selection={selection}
               />
-            ),
-          )}
+            );
+          })}
         </Table.Tbody>
       </Table>
     </Table.ScrollContainer>

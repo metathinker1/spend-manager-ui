@@ -7,6 +7,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import {
+  apiFilter,
   apiQuery,
   serializeFilter,
   type TransactionFilter,
@@ -15,9 +16,11 @@ import {
   api,
   ApiError,
   type BulkCategorize,
+  type BulkSave,
   type CategoryCreate,
   type CategoryUpdate,
   type DbHealth,
+  type PayeeBulkCategorize,
   type PayeeDefaultCreate,
   type PayeeDefaultUpdate,
   type TagUpdate,
@@ -133,12 +136,20 @@ export function useImport() {
 
 /**
  * Refresh what an edit can change: transactions, reports, categories (line
- * counts), tags and payee defaults (a deleted category leaves them). Resolves when the active queries have refetched, so the
- * list shows the saved values before an edit closes (FR-V1). Inactive report
+ * counts), tags, payees and payee defaults (a deleted category leaves them).
+ * Resolves when the active queries have refetched, so the list shows the saved values before an edit closes (FR-V1). Inactive report
  * queries are only marked stale (FR-V2).
  */
 export function invalidateAfterEdit(queryClient: QueryClient): Promise<void> {
-  const keys = new Set(['transactions', 'report', 'categories', 'tags', 'payeeDefaults']);
+  const keys = new Set([
+    'transactions',
+    'report',
+    'categories',
+    'tags',
+    'payeeDefaults',
+    'payees',
+    'payeeBulk',
+  ]);
   return queryClient.invalidateQueries({
     predicate: (query) => keys.has(String(query.queryKey[0])),
   });
@@ -271,7 +282,12 @@ function usePayeeMutation<Input, Output>(mutationFn: (input: Input) => Promise<O
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.payeeDefaults }),
+    onSuccess: () => {
+      // Names in the payee filter and the bulk panel's defaults come from the entries.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.payees });
+      void queryClient.invalidateQueries({ queryKey: ['payeeBulk'] });
+      return queryClient.invalidateQueries({ queryKey: queryKeys.payeeDefaults });
+    },
   });
 }
 
@@ -306,4 +322,40 @@ export function useDeletePayeeDefault() {
       }),
     ),
   );
+}
+
+// --- Bulk categorize by payee (bulk-categorize-by-payee unit 2 FD §4) -----------
+
+/** The payees found in transactions, for the filter. */
+export function usePayees() {
+  return useQuery({
+    queryKey: queryKeys.payees,
+    queryFn: () => unwrap(api.GET('/api/payees')),
+    staleTime: REFERENCE_STALE_MS,
+  });
+}
+
+/** The panel for the filter's one payee; the page number doesn't matter to it. */
+export function usePayeeBulk(filter: TransactionFilter) {
+  return useQuery({
+    queryKey: queryKeys.payeeBulk(serializeFilter(filter, { withPage: false }).toString()),
+    queryFn: () => unwrap(api.GET('/api/payee-bulk', { params: { query: apiFilter(filter) } })),
+    enabled: filter.payeeKeys.length === 1,
+    staleTime: DATA_STALE_MS,
+  });
+}
+
+/** One category for every covered transaction; the caller refreshes. */
+export function usePayeeBulkCategorize() {
+  return useMutation({
+    mutationFn: (body: PayeeBulkCategorize) =>
+      unwrap(api.POST('/api/payee-bulk/categorize', { body })),
+  });
+}
+
+/** Save several uncategorized transactions in one change set; the caller refreshes. */
+export function useBulkSaveTransactions() {
+  return useMutation({
+    mutationFn: (body: BulkSave) => unwrap(api.POST('/api/payee-bulk/save-transactions', { body })),
+  });
 }

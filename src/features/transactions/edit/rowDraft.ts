@@ -143,8 +143,23 @@ export function tagProblem(names: readonly string[]): string | undefined {
   return undefined;
 }
 
-/** D5: the draft's problems (the service checks the same rules again). */
-export function validateDraft(draft: RowDraft, row: TransactionRow): DraftValidation {
+export const HELD_SPLIT = 'Enter an amount or clear the memo and tags';
+
+/** A split without amount, memo and tags; a prefilled one is dropped on save. */
+export function isUnusedSplit(split: SplitDraft): boolean {
+  return !split.amountText.trim() && !split.memo.trim() && split.tagNames.length === 0;
+}
+
+/**
+ * D5: the draft's problems (the service checks the same rules again).
+ * `prefilled` splits may stay unused, but a used one needs a category
+ * (bulk-categorize-by-payee unit 2, S3–S5).
+ */
+export function validateDraft(
+  draft: RowDraft,
+  row: TransactionRow,
+  { prefilled = false }: { prefilled?: boolean } = {},
+): DraftValidation {
   const fields: Record<string, string> = {};
   const messages: string[] = [];
   const add = (field: string, message: string, summary = message) => {
@@ -163,6 +178,7 @@ export function validateDraft(draft: RowDraft, row: TransactionRow): DraftValida
   if (draft.isSplit) {
     let amountsValid = true;
     draft.splits.forEach((split, index) => {
+      if (prefilled && isUnusedSplit(split)) return;
       const n = index + 1;
       if (split.memo.trim().length > MEMO_MAX) {
         const message = `Memo is too long (at most ${MEMO_MAX} characters)`;
@@ -172,11 +188,16 @@ export function validateDraft(draft: RowDraft, row: TransactionRow): DraftValida
       if (splitTags) add(`split:${split.key}:tags`, splitTags, `Split ${n}: ${splitTags}`);
       if (parseAmountToCents(split.amountText) === null) {
         amountsValid = false;
-        add(`split:${split.key}:amount`, AMOUNT_MESSAGE, `Split ${n}: ${AMOUNT_MESSAGE}`);
+        const message = prefilled && !split.amountText.trim() ? HELD_SPLIT : AMOUNT_MESSAGE;
+        add(`split:${split.key}:amount`, message, `Split ${n}: ${message}`);
+      } else if (prefilled && split.categoryId === null) {
+        add(`split:${split.key}:category`, 'Choose a category', `Split ${n}: Choose a category`);
       }
     });
     if (draft.splits.length === 0) {
       add('splits', 'Add at least one split');
+    } else if (prefilled && draft.splits.every(isUnusedSplit)) {
+      add('splits', 'Enter at least one amount');
     } else if (amountsValid) {
       const remaining = remainingCents(draft, row);
       if (remaining !== 0) add('splits', `Splits must add up: ${remainingText(remaining, row)}`);
@@ -208,9 +229,14 @@ function normalize(draft: RowDraft) {
   };
 }
 
+/** Whether two drafts mean the same: spelling of amounts and tag order don't matter. */
+export function sameDraft(a: RowDraft, b: RowDraft): boolean {
+  return JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
+}
+
 /** D6: whether the draft differs from the row it started from. */
 export function isDirty(draft: RowDraft, row: TransactionRow): boolean {
-  return JSON.stringify(normalize(draft)) !== JSON.stringify(normalize(draftFromRow(row)));
+  return !sameDraft(draft, draftFromRow(row));
 }
 
 /**
@@ -248,7 +274,7 @@ function nextKey(draft: RowDraft): string {
   return `new${Math.max(0, ...used) + 1}`;
 }
 
-function newSplit(key: string, row: TransactionRow, overrides: Partial<SplitDraft> = {}) {
+export function newSplit(key: string, row: TransactionRow, overrides: Partial<SplitDraft> = {}) {
   return {
     key,
     id: null,

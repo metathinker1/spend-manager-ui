@@ -6,6 +6,8 @@ import type {
   CategoryByMonthReport,
   ImportResponse,
   InitializePreview,
+  PayeeBulkInfo,
+  PayeeChoice,
   PayeeDefault,
   SaveResult,
   Snapshot,
@@ -367,3 +369,24 @@ export const initializePreview: InitializePreview = {
   changed_count: 1,
   unchanged_count: 4,
 };
+
+export const payees: PayeeChoice[] = [
+  { payee_key: 'corner store', display_name: 'Corner Store', transaction_count: 4 },
+  { payee_key: 'costco', display_name: 'COSTCO', transaction_count: 12 },
+  { payee_key: 'safeway', display_name: 'Safeway', transaction_count: 9 },
+];
+
+/** `GET /api/payee-bulk`: by default a payee that gets one category for all. */
+export function payeeBulkInfo(overrides: Partial<PayeeBulkInfo> = {}): PayeeBulkInfo {
+  return {
+    payee_key: 'corner store',
+    display_name: 'Corner Store',
+    kind: 'single_category',
+    transaction_count: 4,
+    split_transaction_count: 0,
+    default_category_ids: [],
+    covered: [{ transaction_id: 104, position: 3 }],
+    covered_token: 'token-1',
+    ...overrides,
+  };
+}

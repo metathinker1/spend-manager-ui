@@ -46,3 +46,10 @@
 .remaining {
   font-variant-numeric: tabular-nums;
 }
+
+/* The payee panel sticks to the top: a focused split scrolls clear of it and
+   leaves its transaction's own row visible. */
+.belowPanel input {
+  scroll-margin-top: 240px;
+  scroll-margin-bottom: 80px;
+}

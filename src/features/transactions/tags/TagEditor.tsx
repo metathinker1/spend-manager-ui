@@ -3,6 +3,7 @@ import { Pill, TagsInput } from '@mantine/core';
 import { useMemo, useState } from 'react';
 import type { TagRef } from '../../../api/client';
 import { TAG_MAX_PER_LINE, TAG_NAME_MAX, TOO_MANY_TAGS } from '../edit/rowDraft';
+import { useLazyDropdown } from '../edit/useLazyDropdown';
 import classes from './TagEditor.module.css';
 
 interface Props {
@@ -28,6 +29,7 @@ const createLabel = (name: string) => `Create tag '${name}'`;
  */
 export function TagEditor({ value, onChange, allTags, label, error, disabled, ...rest }: Props) {
   const [search, setSearch] = useState('');
+  const { keepMounted, handlers } = useLazyDropdown();
   const [limitHit, setLimitHit] = useState(false);
 
   const byLower = useMemo(
@@ -60,6 +62,7 @@ export function TagEditor({ value, onChange, allTags, label, error, disabled, ..
   return (
     <TagsInput
       {...rest}
+      {...handlers}
       aria-label={label}
       size="xs"
       miw={140}
@@ -79,7 +82,7 @@ export function TagEditor({ value, onChange, allTags, label, error, disabled, ..
       disabled={disabled}
       error={error ?? (limitHit ? TOO_MANY_TAGS : undefined)}
       maxDropdownHeight={240}
-      comboboxProps={{ width: 220, position: 'bottom-start' }}
+      comboboxProps={{ width: 220, position: 'bottom-start', keepMounted }}
       renderOption={({ option }) =>
         isNew(option.value) ? (
           <span className={classes.createOption}>{createLabel(option.value)}</span>

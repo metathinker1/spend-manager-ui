@@ -1,6 +1,6 @@
 import { Button, Checkbox, Group, MultiSelect, Stack, TextInput } from '@mantine/core';
-import { useEffect, useRef, useState } from 'react';
-import type { Account, Category } from '../../api/client';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Account, Category, PayeeChoice } from '../../api/client';
 import {
   byVisibility,
   categoryOptions,
@@ -17,17 +17,32 @@ import {
 import { PeriodControl } from './PeriodControl';
 
 const SEARCH_DELAY_MS = 300;
+/** F2: payees drawn at once; typing narrows the list. */
+const PAYEE_OPTIONS_SHOWN = 100;
+const NO_PAYEES: PayeeChoice[] = [];
 
 interface Props {
   filter: TransactionFilter;
   accounts: Account[];
   categories: Category[];
+  payees?: PayeeChoice[];
   /** `replace` updates the current history entry instead of adding one (search typing). */
   onChange: (filter: TransactionFilter, options?: { replace?: boolean }) => void;
 }
 
-export function TransactionFilters({ filter, accounts, categories, onChange }: Props) {
+export function TransactionFilters({
+  filter,
+  accounts,
+  categories,
+  payees = NO_PAYEES,
+  onChange,
+}: Props) {
   const change = (partial: Partial<TransactionFilter>) => onChange(withChange(filter, partial));
+
+  const payeeData = useMemo(
+    () => payeeOptions(payees, filter.payeeKeys),
+    [payees, filter.payeeKeys],
+  );
 
   const categoryValue = [
     ...(filter.uncategorized ? [UNCATEGORIZED_VALUE] : []),
@@ -77,6 +92,19 @@ export function TransactionFilters({ filter, accounts, categories, onChange }: P
           w={320}
           size="xs"
         />
+        <MultiSelect
+          label="Payees"
+          placeholder={filter.payeeKeys.length ? undefined : 'All payees'}
+          data={payeeData}
+          value={filter.payeeKeys}
+          onChange={(payeeKeys) => change({ payeeKeys })}
+          limit={PAYEE_OPTIONS_SHOWN}
+          nothingFoundMessage="No matching payee"
+          clearable
+          searchable
+          w={260}
+          size="xs"
+        />
         <SearchBox
           value={filter.q}
           onSearch={(q) => onChange(withChange(filter, { q }), { replace: true })}
@@ -98,6 +126,15 @@ export function TransactionFilters({ filter, accounts, categories, onChange }: P
       </Group>
     </Stack>
   );
+}
+
+/** The payees by name; a chosen key that isn't listed shows as its key (F3). */
+function payeeOptions(payees: PayeeChoice[], chosen: string[]) {
+  const known = new Set(payees.map((p) => p.payee_key));
+  return [
+    ...payees.map((p) => ({ value: p.payee_key, label: p.display_name })),
+    ...chosen.filter((key) => !known.has(key)).map((key) => ({ value: key, label: key })),
+  ];
 }
 
 /** Search text, applied 300 ms after the last keystroke. */

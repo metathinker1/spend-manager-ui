@@ -1,0 +1,9 @@
+.panel {
+  position: sticky;
+  top: calc(var(--app-shell-header-height, 56px) + var(--mantine-spacing-xs));
+  z-index: 2;
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+  background-color: var(--mantine-color-body);
+}
